@@ -1,0 +1,28 @@
+:root { --bg:#14161a; --panel:#1c1f26; --line:#2b303a; --fg:#e6e8ec; --mut:#8b92a1; --acc:#5b9cff; --bad:#ff6b6b }
+* { box-sizing: border-box }
+html, body { height: 100%; margin: 0 }
+body { display: grid; grid-template-columns: 260px 1fr; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, sans-serif }
+#side { background: var(--panel); border-right: 1px solid var(--line); padding: 12px; overflow: auto; display: flex; flex-direction: column; gap: 10px }
+h1 { font-size: 16px; margin: 0 }
+.muted { color: var(--mut); font-size: 12px }
+ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px }
+li { border: 1px solid var(--line); border-radius: 6px; padding: 8px; display: grid; gap: 6px }
+li .name { font-weight: 600 }
+li .btns { display: flex; gap: 6px; flex-wrap: wrap }
+button { background: #262b35; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; cursor: pointer }
+button:hover { border-color: var(--acc) }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px }
+.cap { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto }
+input, select { background: #12141a; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px }
+.cap input { width: 64px }
+#grid { display: grid; gap: 6px; padding: 6px; min-width: 0; min-height: 0 }
+.cell { border: 1px dashed var(--line); border-radius: 6px; min-width: 0; min-height: 0; position: relative }
+.cell > span { position: absolute; top: 6px; left: 8px; color: var(--mut); font-size: 12px }
+.empty { display: grid; place-items: center; color: var(--mut); grid-column: 1 / -1 }
+#modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center }
+#modal[hidden] { display: none }
+#form { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; width: 340px; display: grid; gap: 12px }
+#form h2 { margin: 0; font-size: 16px }
+#form label { display: grid; gap: 4px }
+.row { display: flex; justify-content: flex-end; gap: 8px }
+.error { color: var(--bad); margin: 0; min-height: 1.4em }

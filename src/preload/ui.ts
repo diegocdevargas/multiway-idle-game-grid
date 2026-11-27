@@ -1,0 +1,28 @@
+import { contextBridge, ipcRenderer } from 'electron'
+import { CH, type GridAPI } from '../shared/ipc-contract'
+import type { PaneState } from '../shared/types'
+
+const api: GridAPI = {
+  listAccounts: () => ipcRenderer.invoke(CH.listAccounts),
+  addAccount: (serverId, nickname) => ipcRenderer.invoke(CH.addAccount, serverId, nickname),
+  removeAccount: (id, wipe) => ipcRenderer.invoke(CH.removeAccount, id, wipe),
+  renameAccount: (id, n) => ipcRenderer.invoke(CH.renameAccount, id, n),
+  setCredentials: (id, u, p) => ipcRenderer.invoke(CH.setCredentials, id, u, p),
+  hasCredentials: id => ipcRenderer.invoke(CH.hasCredentials, id),
+  clearCredentials: id => ipcRenderer.invoke(CH.clearCredentials, id),
+  openView: id => ipcRenderer.invoke(CH.openView, id),
+  closeView: id => ipcRenderer.invoke(CH.closeView, id),
+  reloadView: (id, hard) => ipcRenderer.invoke(CH.reloadView, id, hard),
+  setLayout: rects => ipcRenderer.send(CH.setLayout, rects),
+  setFocus: id => ipcRenderer.send(CH.setFocus, id),
+  setOverlayOpen: open => ipcRenderer.send(CH.setOverlayOpen, open),
+  getServers: () => ipcRenderer.invoke(CH.getServers),
+  getUsage: () => ipcRenderer.invoke(CH.getUsage),
+  setGridCap: n => ipcRenderer.invoke(CH.setGridCap, n),
+  onPaneState: cb => {
+    const h = (_e: unknown, id: string, s: PaneState) => cb(id, s)
+    ipcRenderer.on(CH.paneState, h)
+    return () => { ipcRenderer.removeListener(CH.paneState, h) }
+  },
+}
+contextBridge.exposeInMainWorld('grid', api)

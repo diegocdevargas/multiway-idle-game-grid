@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "idlebr",
+  "name": "PokeIdle BR",
+  "origins": ["https://poke.idlebr.com"],
+  "startUrl": "https://poke.idlebr.com/",
+  "limits": { "maxAccounts": 1, "source": "https://poke.idlebr.com/terms", "verifiedAt": "2026-11-27" },
+  "offline": { "kind": "sleep", "hoursFree": 6, "hoursVip": 12 },
+  "injection": { "default": "none", "max": "readonly" },
+  "adapter": { "type": "generic" },
+  "currencies": [],
+  "shinyRate": null
+}

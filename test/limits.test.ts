@@ -1,0 +1,36 @@
+import { describe, it, expect } from 'vitest'
+import { canCreateAccount, canOpenView, clampGridCap } from '../src/main/limits'
+import { manifestSchema } from '../src/shared/manifest.schema'
+import type { Account } from '../src/shared/types'
+
+const srv = (id: string, max: number) => manifestSchema.parse({
+  schema: 1, id, name: id.toUpperCase(), origins: ['https://a.example.com'], startUrl: 'https://a.example.com/',
+  limits: { maxAccounts: max }, injection: { default: 'none', max: 'none' },
+})
+const acc = (id: string, serverId: string, open = false): Account => ({ id, serverId, nickname: id, open })
+
+describe('limite por servidor', () => {
+  it('recusa a 2a conta do BR (limite 1), mesmo com a primeira fechada', () => {
+    expect(canCreateAccount(srv('br', 1), [acc('a', 'br', false)]).ok).toBe(false)
+  })
+  it('aceita até o limite, e contas de outro servidor não contam', () => {
+    const accounts = [acc('a', 'piw'), acc('b', 'piw'), acc('c', 'io')]
+    expect(canCreateAccount(srv('piw', 4), accounts).ok).toBe(true)
+    expect(canCreateAccount(srv('piw', 2), accounts).ok).toBe(false)
+  })
+  it('servidor desconhecido é erro', () => expect(canCreateAccount(undefined, []).ok).toBe(false))
+})
+
+describe('teto do grid', () => {
+  it('recusa abrir quando o grid está cheio, só conta abertas', () => {
+    const accounts = [acc('a', 'x', true), acc('b', 'x', true), acc('c', 'x', false)]
+    expect(canOpenView(accounts, 'c', 2).ok).toBe(false)
+    expect(canOpenView(accounts, 'c', 3).ok).toBe(true)
+    expect(canOpenView(accounts, 'a', 2).ok).toBe(true)
+  })
+  it('id inexistente é erro, não crash', () => expect(canOpenView([], 'zzz', 8).ok).toBe(false))
+  it('gridCap só aceita inteiro de 1 a 8', () => {
+    expect([0, 9, 1.5, '3', null].map(clampGridCap)).toEqual([null, null, null, null, null])
+    expect(clampGridCap(8)).toBe(8)
+  })
+})

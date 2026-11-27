@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "sigma",
+  "name": "Sigma Project",
+  "origins": ["https://poke.sigmaproject.online"],
+  "startUrl": "https://poke.sigmaproject.online/",
+  "limits": { "maxAccounts": 2, "source": "site oficial: Up to two per person", "verifiedAt": "2026-11-27" },
+  "offline": { "kind": "sleep", "hoursFree": null, "hoursVip": null },
+  "injection": { "default": "none", "max": "login" },
+  "adapter": { "type": "generic" },
+  "currencies": [],
+  "shinyRate": null
+}

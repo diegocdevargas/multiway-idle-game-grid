@@ -1,0 +1,129 @@
+import type { GridAPI } from '../shared/ipc-contract'
+import type { Account, PaneState, Rect } from '../shared/types'
+
+declare const grid: GridAPI
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+const states = new Map<string, PaneState>()
+let accounts: Account[] = []
+let serverNames = new Map<string, string>()
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...kids: (Node | string)[]) {
+  const n = Object.assign(document.createElement(tag), props)
+  n.append(...kids)
+  return n
+}
+
+async function refresh(): Promise<void> {
+  accounts = await grid.listAccounts()
+  const usage = await grid.getUsage()
+  $('usage').textContent = `Grid ${usage.grid.open}/${usage.grid.cap} · ` +
+    Object.entries(usage.servers).filter(([, u]) => u.used > 0)
+      .map(([id, u]) => `${serverNames.get(id) ?? id} ${u.used}/${u.max}`).join(' · ')
+  ;($('cap') as HTMLInputElement).value = String(usage.grid.cap)
+
+  const list = $('accounts'); list.replaceChildren()
+  for (const a of accounts) {
+    const st = states.get(a.id)
+    const btns = el('div', { className: 'btns' },
+      a.open
+        ? el('button', { type: 'button', textContent: 'Fechar', onclick: () => act(grid.closeView(a.id)) })
+        : el('button', { type: 'button', textContent: 'Abrir', onclick: () => act(grid.openView(a.id)) }),
+      el('button', { type: 'button', textContent: 'Recarregar', disabled: !a.open, onclick: () => act(grid.reloadView(a.id)) }),
+      el('button', { type: 'button', textContent: armedRemove === a.id ? 'Confirmar?' : 'Remover', onclick: () => remove(a) }),
+    )
+    list.append(el('li', {},
+      el('span', { className: 'name', textContent: a.nickname }),
+      el('span', { className: 'muted', textContent: `${serverNames.get(a.serverId) ?? a.serverId}${st ? ' · ' + st : ''}` }),
+      btns))
+  }
+  renderCells()
+}
+
+async function act(p: Promise<{ ok: boolean; error?: string }>): Promise<void> {
+  const r = await p
+  if (!r.ok) alertInline((r as { error: string }).error)
+  await refresh()
+}
+
+// elemento próprio: refresh() nunca escreve aqui, então o erro não some sozinho
+let msgTimer: ReturnType<typeof setTimeout> | undefined
+function alertInline(msg: string): void {
+  $('msg').textContent = msg
+  clearTimeout(msgTimer)
+  msgTimer = setTimeout(() => { $('msg').textContent = '' }, 6000)
+}
+
+// sem confirm() nativo (dialog bloqueante): um segundo clique confirma.
+// O estado "armado" fica fora do DOM porque refresh() reconstrói a lista.
+let armedRemove: string | null = null
+async function remove(a: Account): Promise<void> {
+  if (armedRemove !== a.id) {
+    armedRemove = a.id
+    setTimeout(() => { if (armedRemove === a.id) { armedRemove = null; void refresh() } }, 3000)
+    await refresh()
+    return
+  }
+  armedRemove = null
+  await act(grid.removeAccount(a.id, true))
+}
+
+function renderCells(): void {
+  const open = accounts.filter(a => a.open)
+  const g = $('grid'); g.replaceChildren()
+  if (open.length === 0) { g.style.gridTemplateColumns = '1fr'; g.append(el('div', { className: 'empty', textContent: 'Nenhuma conta aberta' })); sendLayout(); return }
+  const cols = Math.ceil(Math.sqrt(open.length)), rows = Math.ceil(open.length / cols)
+  g.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`
+  g.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`
+  for (const a of open) g.append(el('div', { className: 'cell', id: 'cell-' + a.id }, el('span', { textContent: a.nickname })))
+  sendLayout()
+}
+
+function sendLayout(): void {
+  const rects: Record<string, Rect> = {}
+  for (const a of accounts.filter(x => x.open)) {
+    const c = document.getElementById('cell-' + a.id)
+    if (!c) continue
+    const r = c.getBoundingClientRect()
+    rects[a.id] = { x: r.x, y: r.y, width: r.width, height: r.height }
+  }
+  grid.setLayout(rects)
+}
+
+// modal: views nativas ficam por cima do HTML, então esconde-as enquanto aberto
+function modal(open: boolean): void {
+  $('modal').hidden = !open
+  grid.setOverlayOpen(open)
+  if (open) { $('err').textContent = ''; ($('nick') as HTMLInputElement).value = ''; $('nick').focus() }
+  else $('add').focus()
+}
+
+async function init(): Promise<void> {
+  const servers = await grid.getServers()
+  serverNames = new Map(servers.map(s => [s.id, s.name]))
+  const sel = $('srv') as HTMLSelectElement
+  for (const s of servers) sel.append(el('option', { value: s.id, textContent: `${s.name} (máx. ${s.limits.maxAccounts})` }))
+
+  const syncNote = () => { $('note').hidden = servers.find(s => s.id === sel.value)?.builtin ?? true }
+  sel.onchange = syncNote
+  syncNote()
+  $('add').onclick = () => modal(true)
+  $('cancel').onclick = () => modal(false)
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modal').hidden) modal(false) })
+  ;($('form') as HTMLFormElement).onsubmit = async e => {
+    e.preventDefault()
+    const r = await grid.addAccount(sel.value, ($('nick') as HTMLInputElement).value)
+    if (!r.ok) { $('err').textContent = r.error; return }
+    modal(false); await refresh()
+  }
+  ;($('cap') as HTMLInputElement).onchange = async ev => {
+    const r = await grid.setGridCap(Number((ev.target as HTMLInputElement).value))
+    if (!r.ok) alertInline(r.error)
+    await refresh()
+  }
+  grid.onPaneState((id, s) => { states.set(id, s); void refresh() })
+  new ResizeObserver(sendLayout).observe($('grid'))
+  window.addEventListener('resize', sendLayout)
+  await refresh()
+}
+void init()

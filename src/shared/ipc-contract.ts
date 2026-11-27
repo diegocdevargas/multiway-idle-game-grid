@@ -1,0 +1,37 @@
+import type { Account, PaneState, Rect, Result } from './types'
+import type { ServerManifest } from './manifest.schema'
+
+export const CH = {
+  listAccounts: 'grid:listAccounts', addAccount: 'grid:addAccount', removeAccount: 'grid:removeAccount',
+  renameAccount: 'grid:renameAccount', setCredentials: 'grid:setCredentials', hasCredentials: 'grid:hasCredentials',
+  clearCredentials: 'grid:clearCredentials', openView: 'grid:openView', closeView: 'grid:closeView',
+  reloadView: 'grid:reloadView', setLayout: 'grid:setLayout', setFocus: 'grid:setFocus',
+  setOverlayOpen: 'grid:setOverlayOpen', getServers: 'grid:getServers', getUsage: 'grid:getUsage',
+  setGridCap: 'grid:setGridCap', paneState: 'grid:paneState',
+} as const
+
+export interface Usage {
+  grid: { open: number; cap: number }
+  servers: Record<string, { used: number; max: number }>
+}
+
+/** O renderer nunca recebe senha: só hasCredentials. */
+export interface GridAPI {
+  listAccounts(): Promise<Account[]>
+  addAccount(serverId: string, nickname: string): Promise<Result<Account>>
+  removeAccount(id: string, wipeSession: boolean): Promise<Result>
+  renameAccount(id: string, nickname: string): Promise<Result>
+  setCredentials(id: string, user: string, pass: string): Promise<Result>
+  hasCredentials(id: string): Promise<boolean>
+  clearCredentials(id: string): Promise<Result>
+  openView(id: string): Promise<Result>
+  closeView(id: string): Promise<Result>
+  reloadView(id: string, hard?: boolean): Promise<Result>
+  setLayout(rects: Record<string, Rect>): void
+  setFocus(id: string | null): void
+  setOverlayOpen(open: boolean): void
+  getServers(): Promise<(ServerManifest & { builtin: boolean })[]>
+  getUsage(): Promise<Usage>
+  setGridCap(n: number): Promise<Result>
+  onPaneState(cb: (id: string, s: PaneState) => void): () => void
+}

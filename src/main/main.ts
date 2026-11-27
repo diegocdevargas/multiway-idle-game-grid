@@ -1,0 +1,78 @@
+import { app, BrowserWindow, Notification, safeStorage, session, shell } from 'electron'
+import { join } from 'node:path'
+import type { PaneState } from '../shared/types'
+import { CH } from '../shared/ipc-contract'
+import { AccountStore } from './accountStore'
+import { registerIpc } from './ipc'
+import { NoopOrchestrator } from './orchestrator'
+import { installSessionHardening } from './security'
+import { ServerRegistry } from './serverRegistry'
+import { ViewManager } from './viewManager'
+
+// Duas instâncias brigariam pelas partições persistentes.
+const primary = app.requestSingleInstanceLock()
+if (!primary) app.quit()
+
+async function boot(): Promise<void> {
+  installSessionHardening()
+  await app.whenReady()
+  const userData = app.getPath('userData')
+  const builtinDir = join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'servers', 'builtin')
+  const registry = new ServerRegistry(builtinDir, join(userData, 'servers'))
+  for (const w of registry.warnings) console.warn('[registry]', w)
+
+  const store = new AccountStore(userData, {
+    isAvailable: () => safeStorage.isEncryptionAvailable(),
+    encrypt: s => safeStorage.encryptString(s),
+    decrypt: b => safeStorage.decryptString(b),
+  })
+
+  const win = new BrowserWindow({
+    width: 1500, height: 900, show: false, backgroundColor: '#14161a', title: 'idle-grid',
+    webPreferences: {
+      preload: join(__dirname, '../preload/ui.js'),
+      sandbox: true, contextIsolation: true, nodeIntegration: false,
+    },
+  })
+  // A UI também não navega nem abre janelas.
+  win.webContents.on('will-navigate', e => e.preventDefault())
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    try { if (new URL(url).protocol === 'https:') void shell.openExternal(url) } catch { /* ignora */ }
+    return { action: 'deny' }
+  })
+
+  const views = new ViewManager(win, store, registry)
+  views.onState = (id, s) => { if (!win.isDestroyed()) win.webContents.send(CH.paneState, id, s) }
+  registerIpc(win, store, registry, views, async partition => {
+    await session.fromPartition(partition).clearStorageData()
+  })
+  // M1: só a abertura; nenhum bot. A ControlApi expõe apenas controle e usa as mesmas validações.
+  const paneStates = new Map<string, PaneState>()
+  const prev = views.onState
+  views.onState = (id, s) => { paneStates.set(id, s); prev(id, s) }
+  new NoopOrchestrator().start({
+    listAccounts: () => store.list(),
+    getStatus: id => { const a = store.get(id); return a ? { open: a.open, state: paneStates.get(id) ?? 'closed' } : null },
+    openView: id => views.open(id),
+    closeView: id => views.close(id),
+    notify: (title, body) => { if (Notification.isSupported()) new Notification({ title, body }).show() },
+  })
+
+  win.once('ready-to-show', () => win.show())
+  win.on('closed', () => views.closeAll())
+  await win.loadFile(join(__dirname, '../renderer/index.html'))
+
+  if (process.env.IDLE_GRID_DEBUG === '1') {
+    // Só dev: expõe um gancho para o teste manual do watchdog.
+    ;(globalThis as Record<string, unknown>).__views = views
+  }
+}
+
+if (primary) {
+  void boot()
+  app.on('second-instance', () => {
+    const w = BrowserWindow.getAllWindows()[0]
+    if (w) { if (w.isMinimized()) w.restore(); w.focus() }
+  })
+}
+app.on('window-all-closed', () => app.quit())

@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "idleworld",
+  "name": "Poke Idle World",
+  "origins": ["https://poke.idleworld.online"],
+  "startUrl": "https://poke.idleworld.online/",
+  "limits": { "maxAccounts": 4, "source": "https://poke.idleworld.online/rules", "verifiedAt": "2026-11-27" },
+  "offline": { "kind": "sleep", "hoursFree": null, "hoursVip": null },
+  "injection": { "default": "none", "max": "assist" },
+  "adapter": { "type": "generic" },
+  "currencies": ["gold", "diamante"],
+  "shinyRate": null
+}

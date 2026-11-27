@@ -1,0 +1,93 @@
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { err, ok, type Account, type Result } from '../shared/types'
+
+/** Abstração do safeStorage (injetável para teste). */
+export interface SecretBox {
+  isAvailable(): boolean
+  encrypt(plain: string): Buffer
+  decrypt(blob: Buffer): string
+}
+
+interface Persisted { accounts: Omit<Account, 'open'>[]; creds: Record<string, string>; gridCap: number }
+
+export class AccountStore {
+  private data: Persisted
+  private file: string
+  private open = new Set<string>()
+
+  constructor(dir: string, private box: SecretBox) {
+    mkdirSync(dir, { recursive: true })
+    this.file = join(dir, 'accounts.json')
+    this.data = existsSync(this.file)
+      ? { accounts: [], creds: {}, gridCap: 8, ...JSON.parse(readFileSync(this.file, 'utf8')) }
+      : { accounts: [], creds: {}, gridCap: 8 }
+  }
+
+  private save(): void {
+    const tmp = this.file + '.tmp'
+    writeFileSync(tmp, JSON.stringify(this.data, null, 2))
+    renameSync(tmp, this.file)
+  }
+
+  list(): Account[] {
+    return this.data.accounts.map(a => ({ ...a, open: this.open.has(a.id) }))
+  }
+  get(id: string): Account | undefined { return this.list().find(a => a.id === id) }
+  get gridCap(): number { return this.data.gridCap }
+  setGridCap(n: number): void { this.data.gridCap = n; this.save() }
+  setOpen(id: string, v: boolean): void { v ? this.open.add(id) : this.open.delete(id) }
+
+  /** A partição nasce com a conta e não depende de slot. */
+  static partitionOf(a: { serverId: string; id: string }): string { return `persist:${a.serverId}:${a.id}` }
+
+  add(serverId: string, nickname: string): Account {
+    const acc = { id: randomUUID(), serverId, nickname }
+    this.data.accounts.push(acc)
+    this.save()
+    return { ...acc, open: false }
+  }
+
+  rename(id: string, nickname: string): Result {
+    const a = this.data.accounts.find(x => x.id === id)
+    if (!a) return err('conta inexistente')
+    a.nickname = nickname
+    this.save()
+    return ok()
+  }
+
+  remove(id: string): Result {
+    if (!this.data.accounts.some(a => a.id === id)) return err('conta inexistente')
+    this.data.accounts = this.data.accounts.filter(a => a.id !== id)
+    delete this.data.creds[id]
+    this.open.delete(id)
+    this.save()
+    return ok()
+  }
+
+  setCredentials(id: string, user: string, pass: string): Result {
+    if (!this.data.accounts.some(a => a.id === id)) return err('conta inexistente')
+    if (!this.box.isAvailable()) return err('criptografia do sistema indisponível: senha não salva')
+    if (!user || !pass) return err('usuário e senha não podem ser vazios') // nunca sobrescrever com vazio
+    this.data.creds[id] = this.box.encrypt(JSON.stringify({ user, pass })).toString('base64')
+    this.save()
+    return ok()
+  }
+
+  hasCredentials(id: string): boolean { return id in this.data.creds }
+
+  clearCredentials(id: string): Result {
+    if (!this.data.accounts.some(a => a.id === id)) return err('conta inexistente')
+    delete this.data.creds[id]
+    this.save()
+    return ok()
+  }
+
+  /** Só para o main (adaptadores M2). Nunca exposto por IPC. */
+  readCredentials(id: string): { user: string; pass: string } | null {
+    const blob = this.data.creds[id]
+    if (!blob || !this.box.isAvailable()) return null
+    return JSON.parse(this.box.decrypt(Buffer.from(blob, 'base64')))
+  }
+}

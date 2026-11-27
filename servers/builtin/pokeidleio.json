@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "id": "pokeidleio",
+  "name": "Poke Idle IO",
+  "origins": ["https://pokeidle.io"],
+  "startUrl": "https://pokeidle.io/app",
+  "limits": { "maxAccounts": 4, "source": "https://pokeidle.io (noticia oficial: limite de 4 contas por jogador)", "verifiedAt": "2026-11-27" },
+  "offline": { "kind": "none" },
+  "injection": { "default": "none", "max": "assist" },
+  "adapter": { "type": "generic" },
+  "currencies": ["coins", "gemas"],
+  "shinyRate": 24000
+}

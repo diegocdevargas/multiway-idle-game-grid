@@ -1,0 +1,17 @@
+export type Result<T = void> = { ok: true; value: T } | { ok: false; error: string }
+export const ok = <T = void>(value?: T): Result<T> => ({ ok: true, value: value as T })
+export const err = (error: string): Result<never> => ({ ok: false, error })
+
+export type InjectionLevel = 'none' | 'login' | 'readonly' | 'assist'
+export const INJECTION_ORDER: InjectionLevel[] = ['none', 'login', 'readonly', 'assist']
+
+export interface Rect { x: number; y: number; width: number; height: number }
+
+export interface Account {
+  id: string // uuid
+  serverId: string
+  nickname: string
+  open: boolean
+}
+
+export type PaneState = 'loading' | 'ready' | 'crashed' | 'failed' | 'closed'
