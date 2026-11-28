@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "smoke": "npm run build && node scripts/smoke.mjs",
+    "bench": "npm run build && node scripts/bench.mjs",
     "start": "npm run build && electron ."
   },
   "devDependencies": {

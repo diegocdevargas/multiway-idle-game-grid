@@ -1,6 +1,7 @@
-import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
+import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
-import { CH, type Usage } from '../shared/ipc-contract'
+import { CH, type MetricsSnapshot, type Usage } from '../shared/ipc-contract'
+import { collectMetrics, summarizeApp } from './metrics'
 import { err, ok, type Result } from '../shared/types'
 import { AccountStore } from './accountStore'
 import { canCreateAccount, clampGridCap } from './limits'
@@ -46,6 +47,11 @@ export function registerIpc(win: BrowserWindow, store: AccountStore, registry: S
   handle(CH.openView, z.tuple([id]), ([i]) => views.open(i), bad)
   handle(CH.closeView, z.tuple([id]), ([i]) => views.close(i), bad)
   handle(CH.reloadView, z.tuple([id, z.boolean().optional()]), ([i, hard]) => views.reload(i, hard ?? false), bad)
+  handle(CH.setEco, z.tuple([z.union([id, z.literal('all')]), z.boolean()]), ([i, on]) => views.setEco(i, on), bad)
+  handle(CH.getMetrics, z.tuple([]), () => {
+    const procs = app.getAppMetrics()
+    return { perAccount: collectMetrics(procs, views.pids()), app: summarizeApp(procs), eco: views.ecoIds() }
+  }, { perAccount: {}, app: { memMB: 0, cpu: 0, gpuMemMB: 0, gpuCpu: 0, processes: 0 }, eco: [] } as MetricsSnapshot)
   handle(CH.getServers, z.tuple([]), () => registry.list().map(s => ({ ...s, builtin: registry.builtinIds.has(s.id) })), [])
   handle(CH.getUsage, z.tuple([]), (): Usage => {
     const accounts = store.list()

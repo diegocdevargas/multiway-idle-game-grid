@@ -7,6 +7,29 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const states = new Map<string, PaneState>()
 let accounts: Account[] = []
 let serverNames = new Map<string, string>()
+let eco = new Set<string>()
+let perAccount: Record<string, { memMB: number; cpu: number }> = {}
+
+const metricText = (id: string) => {
+  const m = perAccount[id]
+  return m ? `${m.memMB} MB · ${m.cpu}% CPU${eco.has(id) ? ' · Eco' : ''}` : ''
+}
+
+async function pollMetrics(): Promise<void> {
+  const snap = await grid.getMetrics()
+  perAccount = snap.perAccount
+  eco = new Set(snap.eco)
+  for (const [id] of Object.entries(perAccount)) {
+    const n = document.getElementById('m-' + id)
+    if (n) n.textContent = metricText(id)
+  }
+  const list = Object.values(perAccount)
+  const t = snap.app
+  $('total').textContent = list.length
+    ? `App inteiro: ${t.memMB} MB · ${t.cpu}% CPU (${t.processes} processos). GPU: ${t.gpuMemMB} MB · ${t.gpuCpu}%`
+    : ''
+  $('ecoall').textContent = list.length && eco.size === list.length ? 'Sair do Eco (todas)' : 'Eco em todas'
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...kids: (Node | string)[]) {
   const n = Object.assign(document.createElement(tag), props)
@@ -29,12 +52,14 @@ async function refresh(): Promise<void> {
       a.open
         ? el('button', { type: 'button', textContent: 'Fechar', onclick: () => act(grid.closeView(a.id)) })
         : el('button', { type: 'button', textContent: 'Abrir', onclick: () => act(grid.openView(a.id)) }),
+      el('button', { type: 'button', textContent: eco.has(a.id) ? 'Sair do Eco' : 'Eco', disabled: !a.open, onclick: () => act(grid.setEco(a.id, !eco.has(a.id))) }),
       el('button', { type: 'button', textContent: 'Recarregar', disabled: !a.open, onclick: () => act(grid.reloadView(a.id)) }),
       el('button', { type: 'button', textContent: armedRemove === a.id ? 'Confirmar?' : 'Remover', onclick: () => remove(a) }),
     )
     list.append(el('li', {},
       el('span', { className: 'name', textContent: a.nickname }),
       el('span', { className: 'muted', textContent: `${serverNames.get(a.serverId) ?? a.serverId}${st ? ' · ' + st : ''}` }),
+      el('span', { className: 'muted', id: 'm-' + a.id, textContent: metricText(a.id) }),
       btns))
   }
   renderCells()
@@ -43,6 +68,7 @@ async function refresh(): Promise<void> {
 async function act(p: Promise<{ ok: boolean; error?: string }>): Promise<void> {
   const r = await p
   if (!r.ok) alertInline((r as { error: string }).error)
+  await pollMetrics()
   await refresh()
 }
 
@@ -75,7 +101,8 @@ function renderCells(): void {
   const cols = Math.ceil(Math.sqrt(open.length)), rows = Math.ceil(open.length / cols)
   g.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`
   g.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`
-  for (const a of open) g.append(el('div', { className: 'cell', id: 'cell-' + a.id }, el('span', { textContent: a.nickname })))
+  for (const a of open) g.append(el('div', { className: 'cell', id: 'cell-' + a.id },
+    el('span', { textContent: eco.has(a.id) ? `${a.nickname} · Eco (view escondida)` : a.nickname })))
   sendLayout()
 }
 
@@ -121,6 +148,11 @@ async function init(): Promise<void> {
     if (!r.ok) alertInline(r.error)
     await refresh()
   }
+  $('ecoall').onclick = () => {
+    const open = accounts.filter(a => a.open)
+    void act(grid.setEco('all', !(open.length > 0 && open.every(a => eco.has(a.id)))))
+  }
+  setInterval(() => { if (!document.hidden) void pollMetrics() }, 2000)
   grid.onPaneState((id, s) => { states.set(id, s); void refresh() })
   new ResizeObserver(sendLayout).observe($('grid'))
   window.addEventListener('resize', sendLayout)

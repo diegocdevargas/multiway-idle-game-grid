@@ -55,6 +55,20 @@ await page.locator('li', { hasText: 'BR1' }).getByRole('button', { name: 'Abrir'
 await sleep(600)
 check('mensagem de grid cheio segue visível na UI', /Grid cheio/.test(await page.textContent('#msg')))
 
+// métricas por conta e Eco
+await sleep(2500)
+const snap = await call(`grid.getMetrics()`)
+const m = snap.perAccount[piw.value.id]
+check('métricas: RAM e CPU da view aberta', !!m && m.memMB > 20, JSON.stringify(m))
+check('métricas aparecem na UI', /MB/.test(await page.textContent('#total')))
+await call(`grid.setEco(${JSON.stringify(piw.value.id)}, true)`); await sleep(300)
+check('Eco esconde a view', (await children())[0].vis === false)
+check('Eco muta o áudio', await mainEval('BrowserWindow.getAllWindows()[0].contentView.children[0].webContents.audioMuted'))
+await page.click('#add'); await page.keyboard.press('Escape'); await sleep(300)
+check('Eco continua escondida depois de abrir/fechar modal', (await children())[0].vis === false)
+await call(`grid.setEco('all', false)`); await sleep(300)
+check('sair do Eco mostra a view', (await children())[0].vis === true)
+
 // não abrir o navegador real do usuário durante o teste
 await app.evaluate(({ shell }) => { shell.openExternal = async () => {} })
 

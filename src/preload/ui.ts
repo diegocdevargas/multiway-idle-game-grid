@@ -19,6 +19,8 @@ const api: GridAPI = {
   getServers: () => ipcRenderer.invoke(CH.getServers),
   getUsage: () => ipcRenderer.invoke(CH.getUsage),
   setGridCap: n => ipcRenderer.invoke(CH.setGridCap, n),
+  setEco: (id, on) => ipcRenderer.invoke(CH.setEco, id, on),
+  getMetrics: () => ipcRenderer.invoke(CH.getMetrics),
   onPaneState: cb => {
     const h = (_e: unknown, id: string, s: PaneState) => cb(id, s)
     ipcRenderer.on(CH.paneState, h)

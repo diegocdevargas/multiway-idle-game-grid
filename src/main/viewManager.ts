@@ -1,4 +1,4 @@
-import { BrowserWindow, Notification, WebContentsView } from 'electron'
+import { BrowserWindow, Notification, powerSaveBlocker, WebContentsView } from 'electron'
 import { err, ok, type PaneState, type Rect, type Result } from '../shared/types'
 import { AccountStore } from './accountStore'
 import { canOpenView } from './limits'
@@ -13,6 +13,8 @@ export class ViewManager {
   private rects: Record<string, Rect> = {}
   private overlay = false
   private focused: string | null = null
+  private eco = new Set<string>()
+  private blockerId: number | null = null
   onState: (id: string, s: PaneState) => void = () => {}
 
   constructor(private win: BrowserWindow, private store: AccountStore, private registry: ServerRegistry) {}
@@ -27,7 +29,41 @@ export class ViewManager {
     if (!gate.ok) return gate
     this.create(id)
     this.store.setOpen(id, true)
+    this.syncPowerBlocker()
     return ok()
+  }
+
+  /** Janela minimizada não pode suspender o app enquanto houver conta rodando. */
+  private syncPowerBlocker(): void {
+    // spec 4.1: só enquanto houver conta SEM offline (hoje o IO); as demais continuam no servidor
+    const need = [...this.panes.keys()].some(id => {
+      const acc = this.store.get(id)
+      return acc ? this.registry.get(acc.serverId)?.offline?.kind === 'none' : false
+    })
+    if (need && this.blockerId === null) this.blockerId = powerSaveBlocker.start('prevent-app-suspension')
+    else if (!need && this.blockerId !== null) { powerSaveBlocker.stop(this.blockerId); this.blockerId = null }
+  }
+
+  private visibleFor(id: string): boolean { return !this.overlay && id in this.rects && !this.eco.has(id) }
+
+  /** Eco sem injeção: esconde a view (para de pintar) e muta o áudio. O JS do jogo continua rodando. */
+  setEco(id: string | 'all', on: boolean): Result {
+    const ids = id === 'all' ? [...this.panes.keys()] : [id]
+    if (id !== 'all' && !this.store.get(id)) return err('conta inexistente')
+    for (const i of ids) {
+      on ? this.eco.add(i) : this.eco.delete(i)
+      const p = this.panes.get(i)
+      if (!p) continue
+      p.view.webContents.setAudioMuted(on)
+      p.view.setVisible(this.visibleFor(i))
+    }
+    return ok()
+  }
+
+  ecoIds(): string[] { return [...this.eco] }
+
+  pids(): { id: string; pid: number }[] {
+    return [...this.panes].filter(([, p]) => !p.view.webContents.isDestroyed()).map(([id, p]) => ({ id, pid: p.view.webContents.getOSProcessId() }))
   }
 
   private create(id: string): void {
@@ -54,7 +90,7 @@ export class ViewManager {
     wc.on('unresponsive', () => this.recover(id, 'crashed'))
 
     this.win.contentView.addChildView(view)
-    view.setVisible(!this.overlay && id in this.rects)
+    if (this.eco.has(id)) wc.setAudioMuted(true)
     this.applyBounds(id)
     this.onState(id, 'loading')
     void wc.loadURL(srv.startUrl).catch(() => { /* did-fail-load trata */ })
@@ -97,6 +133,8 @@ export class ViewManager {
     if (!this.store.get(id)) return err('conta inexistente')
     this.destroy(id)
     this.store.setOpen(id, false)
+    this.eco.delete(id)
+    this.syncPowerBlocker()
     delete this.rects[id]
     this.onState(id, 'closed')
     return ok()
@@ -125,13 +163,13 @@ export class ViewManager {
       x: Math.round(r.x * z), y: Math.round(r.y * z),
       width: Math.max(1, Math.round(r.width * z)), height: Math.max(1, Math.round(r.height * z)),
     })
-    pane.view.setVisible(!this.overlay)
+    pane.view.setVisible(this.visibleFor(id))
   }
 
   /** Views nativas ficam por cima do HTML: esconder enquanto um modal está aberto. */
   setOverlayOpen(open: boolean): void {
     this.overlay = open
-    for (const [id, p] of this.panes) p.view.setVisible(!open && id in this.rects)
+    for (const id of this.panes.keys()) this.applyBounds(id)
   }
 
   setFocus(id: string | null): void {
@@ -146,5 +184,5 @@ export class ViewManager {
   /** Só dev: derruba o renderer para testar o watchdog. */
   crashForTest(id: string): void { this.panes.get(id)?.view.webContents.forcefullyCrashRenderer() }
 
-  closeAll(): void { for (const id of [...this.panes.keys()]) this.destroy(id) }
+  closeAll(): void { for (const id of [...this.panes.keys()]) this.destroy(id); this.syncPowerBlocker() }
 }

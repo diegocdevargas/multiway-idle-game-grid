@@ -7,12 +7,18 @@ export const CH = {
   clearCredentials: 'grid:clearCredentials', openView: 'grid:openView', closeView: 'grid:closeView',
   reloadView: 'grid:reloadView', setLayout: 'grid:setLayout', setFocus: 'grid:setFocus',
   setOverlayOpen: 'grid:setOverlayOpen', getServers: 'grid:getServers', getUsage: 'grid:getUsage',
-  setGridCap: 'grid:setGridCap', paneState: 'grid:paneState',
+  setGridCap: 'grid:setGridCap', setEco: 'grid:setEco', getMetrics: 'grid:getMetrics', paneState: 'grid:paneState',
 } as const
 
 export interface Usage {
   grid: { open: number; cap: number }
   servers: Record<string, { used: number; max: number }>
+}
+
+export interface MetricsSnapshot {
+  perAccount: Record<string, { memMB: number; cpu: number }>
+  app: { memMB: number; cpu: number; gpuMemMB: number; gpuCpu: number; processes: number }
+  eco: string[]
 }
 
 /** O renderer nunca recebe senha: só hasCredentials. */
@@ -33,5 +39,7 @@ export interface GridAPI {
   getServers(): Promise<(ServerManifest & { builtin: boolean })[]>
   getUsage(): Promise<Usage>
   setGridCap(n: number): Promise<Result>
+  setEco(id: string | 'all', on: boolean): Promise<Result>
+  getMetrics(): Promise<MetricsSnapshot>
   onPaneState(cb: (id: string, s: PaneState) => void): () => void
 }
