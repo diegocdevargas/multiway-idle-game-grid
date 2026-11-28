@@ -1,6 +1,7 @@
 import type { GridAPI } from '../shared/ipc-contract'
 import type { Account, PaneState, Rect } from '../shared/types'
 import { accountStatus, totals } from '../shared/dashboard'
+import { styleOf, type ServerStyle } from '../shared/serverStyle'
 
 declare const grid: GridAPI
 
@@ -8,6 +9,15 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const states = new Map<string, PaneState>()
 let accounts: Account[] = []
 let serverNames = new Map<string, string>()
+let serverStyles = new Map<string, ServerStyle>()
+const styleFor = (serverId: string): ServerStyle => serverStyles.get(serverId) ?? { color: '#8b92a1', icon: '?' }
+// Selo do grupo: cor + sigla (a sigla garante que não dependa só de cor)
+function badge(serverId: string): HTMLElement {
+  const s = styleFor(serverId)
+  const b = el('span', { className: 'badge', textContent: s.icon, title: serverNames.get(serverId) ?? serverId })
+  b.style.background = s.color
+  return b
+}
 let sleepDefaults = new Map<string, number>() // serverId -> horas padrão; só servidores com modo soneca
 const sleepHours = new Map<string, number>()  // horas digitadas por conta (sobrevive ao refresh)
 
@@ -88,12 +98,14 @@ async function refresh(): Promise<void> {
       el('button', { type: 'button', textContent: 'Recarregar', disabled: !a.open, onclick: () => act(grid.reloadView(a.id)) }),
       el('button', { type: 'button', textContent: armedRemove === a.id ? 'Confirmar?' : 'Remover', onclick: () => remove(a) }),
     )
-    list.append(el('li', {},
-      el('span', { className: 'name', textContent: a.nickname }),
+    const li = el('li', {},
+      el('span', { className: 'name' }, badge(a.serverId), ' ' + a.nickname),
       el('span', { className: 'muted', textContent: `${serverNames.get(a.serverId) ?? a.serverId}${st ? ' · ' + st : ''}` }),
       ...(a.sleepUntil ? [el('span', { className: 'muted', id: 'sl-' + a.id, textContent: `Soneca: ${remaining(a.sleepUntil)}` })] : []),
       el('span', { className: 'muted', id: 'm-' + a.id, textContent: metricText(a.id) }),
-      btns))
+      btns)
+    li.style.borderLeft = '4px solid ' + styleFor(a.serverId).color
+    list.append(li)
   }
   renderCells(); renderDash()
 }
@@ -156,8 +168,12 @@ function renderCells(): void {
   const cols = Math.ceil(Math.sqrt(open.length)), rows = Math.ceil(open.length / cols)
   g.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`
   g.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`
-  for (const a of open) g.append(el('div', { className: 'cell', id: 'cell-' + a.id },
-    el('span', { textContent: eco.has(a.id) ? `${a.nickname} · Eco (view escondida)` : a.nickname })))
+  for (const a of open) {
+    const cell = el('div', { className: 'cell', id: 'cell-' + a.id },
+      el('span', { textContent: eco.has(a.id) ? `${a.nickname} · Eco (view escondida)` : a.nickname }))
+    cell.style.borderColor = styleFor(a.serverId).color // moldura colorida em volta da view do jogo
+    g.append(cell)
+  }
   sendLayout()
 }
 
@@ -167,7 +183,8 @@ function sendLayout(): void {
     const c = document.getElementById('cell-' + a.id)
     if (!c) continue
     const r = c.getBoundingClientRect()
-    rects[a.id] = { x: r.x, y: r.y, width: r.width, height: r.height }
+    const bw = c.clientLeft // espessura da borda: a view fica DENTRO da moldura colorida
+    rects[a.id] = { x: r.x + bw, y: r.y + bw, width: r.width - 2 * bw, height: r.height - 2 * bw }
   }
   grid.setLayout(rects)
 }
@@ -186,11 +203,13 @@ function renderDash(): void {
   const app = $('total').textContent
   const cards = accounts.map(a => {
     const s = accountStatus(a, states.get(a.id), eco.has(a.id), now)
-    return el('div', { className: 'card ' + s.tone },
-      el('strong', { textContent: a.nickname }),
+    const card = el('div', { className: 'card ' + s.tone },
+      el('strong', {}, badge(a.serverId), ' ' + a.nickname),
       el('span', { className: 'muted', textContent: serverNames.get(a.serverId) ?? a.serverId }),
       el('span', { className: 'st', textContent: s.icon + ' ' + s.label + (a.sleepUntil ? ': ' + remaining(a.sleepUntil) : '') }),
       el('span', { className: 'muted', textContent: metricText(a.id) }))
+    card.style.borderTop = '3px solid ' + styleFor(a.serverId).color
+    return card
   })
   $('dash').replaceChildren(
     el('div', { className: 'tot' }, el('span', { textContent: t.total + ' contas' }), el('span', { textContent: t.open + ' abertas' }),
@@ -251,6 +270,7 @@ function modal(open: boolean): void {
 async function init(): Promise<void> {
   const servers = await grid.getServers()
   serverNames = new Map(servers.map(s => [s.id, s.name]))
+  serverStyles = new Map(servers.map(s => [s.id, styleOf(s)]))
   sleepDefaults = new Map(servers.filter(s => s.offline?.kind === 'sleep').map(s => [s.id, s.offline?.hoursFree ?? 6]))
   const sel = $('srv') as HTMLSelectElement
   for (const s of servers) sel.append(el('option', { value: s.id, textContent: `${s.name} (máx. ${s.limits.maxAccounts})` }))

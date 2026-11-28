@@ -17,7 +17,7 @@ input, select { background: #12141a; color: var(--fg); border: 1px solid var(--l
 .cap input { width: 64px }
 input.hours { width: 56px; padding: 4px 6px }
 #grid { display: grid; gap: 6px; padding: 6px; min-width: 0; min-height: 0 }
-.cell { border: 1px dashed var(--line); border-radius: 6px; min-width: 0; min-height: 0; position: relative }
+.cell { border: 3px solid var(--line); border-radius: 6px; min-width: 0; min-height: 0; position: relative }
 .cell > span { position: absolute; top: 6px; left: 8px; color: var(--mut); font-size: 12px }
 .empty { display: grid; place-items: center; color: var(--mut); grid-column: 1 / -1 }
 fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 0; padding: 8px; display: grid; gap: 6px }
@@ -48,3 +48,9 @@ legend { color: var(--mut); font-size: 12px; padding: 0 4px }
 body.fs { grid-template-columns: 1fr }
 body.fs #side { display: none }
 body.fs #dash { left: 0 }
+.badge { display: inline-block; min-width: 22px; padding: 0 5px; border-radius: 4px; color: #0d0f12; font-weight: 700; font-size: 11px; text-align: center }
+#side { overflow-x: hidden }
+#inj { min-width: 0; margin: 0 }
+#injlist { display: grid; gap: 8px }
+#injlist label { display: grid; gap: 4px; min-width: 0 }
+#injlist select { width: 100%; min-width: 0 }

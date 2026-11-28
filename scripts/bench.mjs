@@ -1,12 +1,12 @@
 // Bench de desempenho: 4 PIW + 4 IO (paginas de login), Eco desligado x ligado. Precisa de rede e de `npm run build`.
-// Uso: node scripts/bench.mjs
+// Uso: node scripts/bench.mjs   (BENCH_FLAGS='--enable-low-end-device-mode' para testar flags do Chromium)
 import { _electron as electron } from 'playwright-core'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 const sleep = ms => new Promise(r => setTimeout(r, ms))
-const app = await electron.launch({ args: ['.', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'idle-grid-bench-'))}`] })
+const app = await electron.launch({ args: ['.', ...(process.env.BENCH_FLAGS ? process.env.BENCH_FLAGS.split(' ') : []), `--user-data-dir=${mkdtempSync(join(tmpdir(), 'idle-grid-bench-'))}`] })
 const page = await app.firstWindow()
 await page.waitForSelector('#accounts', { state: 'attached' })
 const call = expr => page.evaluate(expr)
@@ -15,7 +15,7 @@ const ids = []
 for (const [srv, n] of [['idleworld', 4], ['pokeidleio', 4]])
   for (let i = 1; i <= n; i++) ids.push((await call(`grid.addAccount('${srv}', '${srv}-${i}')`)).value.id)
 for (const id of ids) { const r = await call(`grid.openView(${JSON.stringify(id)})`); if (!r.ok) throw new Error(r.error) }
-console.log(`${ids.length} views abertas; aguardando carregar...`)
+console.log(`flags: ${process.env.BENCH_FLAGS || '(padrao)'} | ${ids.length} views abertas; aguardando carregar...`)
 await sleep(25000)
 
 // CPU do Electron e delta entre getAppMetrics; mede por 12 s e tira a media

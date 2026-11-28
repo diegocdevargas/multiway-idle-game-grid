@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "sigma",
-  "name": "Sigma Project",
+  "color": "#c58bff", "icon": "Σ", "name": "Sigma Project",
   "origins": ["https://poke.sigmaproject.online"],
   "startUrl": "https://poke.sigmaproject.online/",
   "limits": { "maxAccounts": 2, "source": "site oficial: Up to two per person", "verifiedAt": "2026-11-27" },

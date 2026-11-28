@@ -23,6 +23,8 @@ export const manifestSchema = z.object({
   schema: z.literal(1),
   id: z.string().regex(/^[a-z0-9-]{1,40}$/),
   name: z.string().min(1).max(60),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(), // identificação visual do grupo na UI
+  icon: z.string().trim().min(1).max(3).optional(),
   origins: z.array(origin).min(1).max(8),
   startUrl: z.string(),
   limits: z.object({

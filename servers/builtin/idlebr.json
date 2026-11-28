@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "idlebr",
-  "name": "PokeIdle BR",
+  "color": "#ff9f43", "icon": "BR", "name": "PokeIdle BR",
   "origins": ["https://poke.idlebr.com"],
   "startUrl": "https://poke.idlebr.com/login",
   "limits": { "maxAccounts": 1, "source": "https://poke.idlebr.com/terms", "verifiedAt": "2026-11-27" },

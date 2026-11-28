@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "idleworld",
-  "name": "Poke Idle World",
+  "color": "#4da3ff", "icon": "PW", "name": "Poke Idle World",
   "origins": ["https://poke.idleworld.online"],
   "startUrl": "https://poke.idleworld.online/login",
   "limits": { "maxAccounts": 4, "source": "https://poke.idleworld.online/rules", "verifiedAt": "2026-11-27" },
