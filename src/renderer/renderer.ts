@@ -1,5 +1,6 @@
 import type { GridAPI } from '../shared/ipc-contract'
 import type { Account, PaneState, Rect } from '../shared/types'
+import { accountStatus, totals } from '../shared/dashboard'
 
 declare const grid: GridAPI
 
@@ -41,6 +42,7 @@ async function pollMetrics(): Promise<void> {
   $('total').textContent = list.length
     ? `App inteiro: ${t.memMB} MB · ${t.cpu}% CPU (${t.processes} processos). GPU: ${t.gpuMemMB} MB · ${t.gpuCpu}%`
     : ''
+  renderDash()
   $('ecoall').textContent = list.length && eco.size === list.length ? 'Sair do Eco (todas)' : 'Eco em todas'
 }
 
@@ -92,7 +94,7 @@ async function refresh(): Promise<void> {
       el('span', { className: 'muted', id: 'm-' + a.id, textContent: metricText(a.id) }),
       btns))
   }
-  renderCells()
+  renderCells(); renderDash()
 }
 
 async function act(p: Promise<{ ok: boolean; error?: string }>): Promise<void> {
@@ -160,13 +162,48 @@ function sendLayout(): void {
   grid.setLayout(rects)
 }
 
+// Dashboard (Modo Simples): esconde as views e mostra o estado de cada conta. Só mostra o que o app sabe;
+// números de jogo (ouro/h, shiny...) só aparecem quando existir adaptador para o jogo.
+let dashOpen = false
+let modalOpen = false
+let credOpen = false
+const syncOverlay = () => grid.setOverlayOpen(dashOpen || modalOpen || credOpen)
+
+function renderDash(): void {
+  if (!dashOpen) return
+  const now = Date.now()
+  const t = totals(accounts, states, now)
+  const app = $('total').textContent
+  const cards = accounts.map(a => {
+    const s = accountStatus(a, states.get(a.id), eco.has(a.id), now)
+    return el('div', { className: 'card ' + s.tone },
+      el('strong', { textContent: a.nickname }),
+      el('span', { className: 'muted', textContent: serverNames.get(a.serverId) ?? a.serverId }),
+      el('span', { className: 'st', textContent: s.icon + ' ' + s.label + (a.sleepUntil ? ': ' + remaining(a.sleepUntil) : '') }),
+      el('span', { className: 'muted', textContent: metricText(a.id) }))
+  })
+  $('dash').replaceChildren(
+    el('div', { className: 'tot' }, el('span', { textContent: t.total + ' contas' }), el('span', { textContent: t.open + ' abertas' }),
+      el('span', { textContent: t.sleeping + ' em soneca' }), el('span', { textContent: t.down + ' com problema' })),
+    el('p', { className: 'muted', textContent: app || '' }),
+    accounts.length ? el('div', { className: 'cards' }, ...cards) : el('p', { className: 'muted', textContent: 'Nenhuma conta ainda.' }),
+    el('p', { className: 'muted', textContent: 'Ouro/h, shiny e depósito aparecem aqui quando houver adaptador do jogo (precisa do arquivo fixtures gravado com "ler respostas de rede" ligado).' }))
+}
+function setDash(open: boolean): void {
+  dashOpen = open
+  $('dash').hidden = !open
+  $('dashbtn').setAttribute('aria-expanded', String(open))
+  $('dashbtn').textContent = open ? 'Voltar ao grid' : 'Dashboard'
+  syncOverlay(); renderDash()
+}
+
 const hasCreds = new Set<string>()
 let credFor: Account | null = null
 
 function credModal(a: Account | null): void {
   credFor = a
   $('cmodal').hidden = a === null
-  grid.setOverlayOpen(a !== null) // views nativas ficam por cima do HTML
+  credOpen = a !== null; syncOverlay() // views nativas ficam por cima do HTML
   if (!a) return
   $('cmt').textContent = `Credenciais: ${a.nickname}`
   $('cinfo').textContent = hasCreds.has(a.id)
@@ -196,7 +233,7 @@ async function renderInjection(servers: { id: string; name: string; login?: unkn
 // modal: views nativas ficam por cima do HTML, então esconde-as enquanto aberto
 function modal(open: boolean): void {
   $('modal').hidden = !open
-  grid.setOverlayOpen(open)
+  modalOpen = open; syncOverlay()
   if (open) { $('err').textContent = ''; ($('nick') as HTMLInputElement).value = ''; $('nick').focus() }
   else $('add').focus()
 }
@@ -236,6 +273,7 @@ async function init(): Promise<void> {
     if (e.key !== 'Escape') return
     if (!$('modal').hidden) modal(false)
     else if (!$('cmodal').hidden) { ;($('cpass') as HTMLInputElement).value = ''; credModal(null) }
+    else if (dashOpen) setDash(false)
   })
   ;($('form') as HTMLFormElement).onsubmit = async e => {
     e.preventDefault()
@@ -248,6 +286,7 @@ async function init(): Promise<void> {
     if (!r.ok) alertInline(r.error)
     await refresh()
   }
+  $('dashbtn').onclick = () => setDash(!dashOpen)
   $('ecoall').onclick = () => {
     const open = accounts.filter(a => a.open)
     void act(grid.setEco('all', !(open.length > 0 && open.every(a => eco.has(a.id)))))

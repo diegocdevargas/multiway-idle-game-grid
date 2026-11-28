@@ -13,6 +13,7 @@
     <div id="usage" class="muted"></div>
     <div id="total" class="muted" aria-live="off"></div>
     <button id="ecoall" type="button">Eco em todas</button>
+    <button id="dashbtn" type="button" aria-expanded="false" aria-controls="dash">Dashboard</button>
     <p id="msg" class="error" role="alert"></p>
     <ul id="accounts"></ul>
     <button id="add" type="button">+ Adicionar conta</button>
@@ -28,6 +29,7 @@
     </label>
   </aside>
   <main id="grid" aria-label="Grade de contas"></main>
+  <section id="dash" hidden aria-label="Dashboard"></section>
 
   <div id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mt">
     <form id="form">

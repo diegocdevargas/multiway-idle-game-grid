@@ -57,6 +57,14 @@ check('campo de senha é do tipo password', (await page.getAttribute('#cpass', '
 await page.keyboard.press('Escape'); await sleep(300)
 check('Escape fecha o modal de credenciais e mostra a view', (await children())[0].vis === true)
 
+// dashboard: esconde as views, mostra uma carta por conta, Escape volta
+await page.click('#dashbtn'); await sleep(400)
+check('dashboard esconde a view e lista as contas', (await children())[0].vis === false && (await page.locator('#dash .card').count()) >= 2 && !(await page.locator('#dash').isHidden()))
+await page.click('#add'); await page.keyboard.press('Escape'); await sleep(300)
+check('fechar modal com o dashboard aberto NÃO reexibe a view', (await children())[0].vis === false)
+await page.keyboard.press('Escape'); await sleep(300)
+check('Escape fecha o dashboard e a view volta', (await children())[0].vis === true && (await page.locator('#dash').isHidden()))
+
 // nível de injeção (preencher login) é opt-in e respeita o teto do manifesto
 check('Sigma não aceita preencher login', !(await call(`grid.setInjectionLevel('sigma', 'login')`)).ok)
 check('PIW aceita preencher login', (await call(`grid.setInjectionLevel('idleworld', 'login')`)).ok)

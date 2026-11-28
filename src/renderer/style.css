@@ -35,3 +35,13 @@ legend { color: var(--mut); font-size: 12px; padding: 0 4px }
 #form label { display: grid; gap: 4px }
 .row { display: flex; justify-content: flex-end; gap: 8px }
 .error { color: var(--bad); margin: 0; min-height: 1.4em }
+
+#dash { position: fixed; top: 0; right: 0; bottom: 0; left: 260px; background: var(--bg); padding: 16px; overflow: auto; display: flex; flex-direction: column; gap: 12px }
+#dash[hidden] { display: none }
+#dash .tot { display: flex; gap: 8px; flex-wrap: wrap }
+#dash .tot span { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px }
+#dash .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px }
+#dash .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: grid; gap: 4px }
+#dash .card.bad { border-color: var(--bad) }
+#dash .card.warn { border-color: #e0b341 }
+#dash .card.ok .st { color: #6bd68a }

@@ -5,8 +5,8 @@
 | Comando | O que prova | Tempo |
 |---|---|---|
 | `npm run typecheck` | tipos | ~5 s |
-| `npm test` | 73 testes unitários (limites, manifestos, soneca, preenchimento, exportar/importar, log, estrutura de respostas) | ~2 s |
-| `npm run smoke` | app real: limites, grid, modais, Eco, Soneca, watchdog, navegação externa bloqueada (41 checks) | ~1 min |
+| `npm test` | 77 testes unitários (limites, manifestos, soneca, preenchimento, exportar/importar, log, estrutura de respostas) | ~2 s |
+| `npm run smoke` | app real: limites, grid, modais, Eco, Soneca, watchdog, navegação externa bloqueada (44 checks) | ~1 min |
 | `npm run fill-test` | script de preenchimento contra páginas-fixture (13 checks) | ~10 s |
 | `npm run tap-test` | leitura de rede: grava só estrutura, sem valores, e desliga ao voltar a none (7 checks) | ~10 s |
 | `npm run pack:dir` e depois `node scripts/packed-check.mjs` | o executável empacotado enxerga os 4 servidores e o nome `idle-grid` | ~2 min |
@@ -55,3 +55,8 @@ Na seção **Preencher login**, o seletor do servidor tem a opção **Login + le
 - `Ctrl+E` liga/desliga o Eco em todas as contas. `Ctrl+Shift+H` esconde na bandeja. `Ctrl+Q` sai.
 - Os atalhos são do menu da janela, não globais: não tomam teclas de outros programas. Testado pelo menu; **não verificado** com o foco dentro de uma view de jogo (confira à mão).
 - O ícone é um quadrado azul provisório em `assets/tray.png`; troque por um seu quando quiser.
+
+## 7. Dashboard (Modo Simples)
+
+Botão **Dashboard** na lateral: esconde as views dos jogos e mostra uma carta por conta (estado, soneca restante, RAM/CPU) e os totais. Escape ou **Voltar ao grid** retorna. Estados: ● aberta, 🌙 Eco, ⏳ soneca, ⚠️ soneca com menos de 1 h ou vencida, 🔴 travou/caída.
+Ouro/h, shiny e depósito **ainda não aparecem**: dependem de adaptador por jogo, que depende do arquivo `fixtures` (seção 2b).
