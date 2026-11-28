@@ -7,6 +7,7 @@ import { registerIpc } from './ipc'
 import { LoginFiller } from './loginFiller'
 import { Logger } from './logger'
 import { NetworkTap } from './networkTap'
+import { installTray } from './tray'
 import { startScheduler } from './scheduler'
 import { NoopOrchestrator } from './orchestrator'
 import { installSessionHardening } from './security'
@@ -14,6 +15,7 @@ import { ServerRegistry } from './serverRegistry'
 import { ViewManager } from './viewManager'
 
 // Duas instâncias brigariam pelas partições persistentes.
+let quitting = false
 const primary = app.requestSingleInstanceLock()
 if (!primary) app.quit()
 
@@ -52,7 +54,7 @@ async function boot(): Promise<void> {
   const notify = (title: string, body: string) => { if (Notification.isSupported()) new Notification({ title, body }).show() }
   const tap = new NetworkTap(store, join(userData, 'fixtures'), m => log.warn(m))
   const views = new ViewManager(win, store, registry, new LoginFiller(store, notify), tap)
-  app.on('before-quit', () => tap.flush())
+  app.on('before-quit', () => { quitting = true; tap.flush() })
   views.onState = (id, s) => { if (!win.isDestroyed()) win.webContents.send(CH.paneState, id, s) }
   registerIpc(win, store, registry, views, async partition => {
     await session.fromPartition(partition).clearStorageData()
@@ -75,6 +77,7 @@ async function boot(): Promise<void> {
   const stopScheduler = startScheduler(store)
   win.on('closed', stopScheduler)
 
+  installTray(win, views, () => quitting)
   win.once('ready-to-show', () => win.show())
   win.on('closed', () => views.closeAll())
   await win.loadFile(join(__dirname, '../renderer/index.html'))
@@ -89,7 +92,7 @@ if (primary) {
   void boot()
   app.on('second-instance', () => {
     const w = BrowserWindow.getAllWindows()[0]
-    if (w) { if (w.isMinimized()) w.restore(); w.focus() }
+    if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus() }
   })
 }
 app.on('window-all-closed', () => app.quit())

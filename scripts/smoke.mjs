@@ -12,7 +12,7 @@ const app = await electron.launch({ args: ['.', `--user-data-dir=${mkdtempSync(j
 const page = await app.firstWindow()
 await page.waitForSelector('#accounts', { state: 'attached' })
 
-const mainEval = fn => app.evaluate(({ BrowserWindow }, f) => eval(f), fn)
+const mainEval = fn => app.evaluate(({ BrowserWindow, Menu }, f) => eval(f), fn)
 const children = () => mainEval('(() => { const w = BrowserWindow.getAllWindows()[0]; return w.contentView.children.map(c => ({ b: c.getBounds(), vis: c.getVisible(), url: c.webContents.getURL(), crashed: c.webContents.isCrashed() })) })()')
 const call = (expr) => page.evaluate(expr)
 
@@ -128,6 +128,17 @@ const after = (await call('grid.getMetrics()')).app
 check('dormir com a view aberta destrói a view', (await children()).length === 0)
 check('dormir libera processos e RAM de verdade', after.processes < before.processes && after.memMB < before.memMB,
   `processos ${before.processes}->${after.processes}, RAM ${before.memMB}->${after.memMB} MB`)
+
+// bandeja e atalhos (M5)
+check('menu tem Eco, Esconder e Sair com atalho', await mainEval("(() => { const m = Menu.getApplicationMenu(); return ['eco','hide','quit'].every(id => !!m.getMenuItemById(id)?.accelerator) })()"))
+await call(`grid.openView(${JSON.stringify(piw.value.id)})`); await sleep(1500)
+await mainEval('BrowserWindow.getAllWindows()[0].close()'); await sleep(500)
+check('fechar a janela só esconde (o jogo segue rodando)', await mainEval('(() => { const w = BrowserWindow.getAllWindows()[0]; return !!w && !w.isDestroyed() && !w.isVisible() && w.contentView.children.length === 1 })()'))
+await mainEval('BrowserWindow.getAllWindows()[0].show()')
+await mainEval("Menu.getApplicationMenu().getMenuItemById('eco').click()"); await sleep(300)
+check('atalho Eco liga em todas', (await call('grid.getMetrics()')).eco.length === 1)
+await mainEval("Menu.getApplicationMenu().getMenuItemById('eco').click()"); await sleep(300)
+check('atalho Eco desliga em todas', (await call('grid.getMetrics()')).eco.length === 0)
 
 await app.close()
 process.exit(results.every(Boolean) ? 0 : 1)

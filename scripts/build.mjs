@@ -10,5 +10,6 @@ await build({ ...common, entryPoints: ['src/preload/ui.ts'], outfile: 'dist/prel
 await build({ ...common, entryPoints: ['src/renderer/renderer.ts'], outfile: 'dist/renderer/renderer.js', platform: 'browser', format: 'iife', target: 'chrome140' })
 
 mkdirSync('dist/renderer', { recursive: true })
+cpSync('assets', 'dist/assets', { recursive: true })
 cpSync('src/renderer/index.html', 'dist/renderer/index.html')
 cpSync('src/renderer/style.css', 'dist/renderer/style.css')

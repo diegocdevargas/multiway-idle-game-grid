@@ -6,7 +6,7 @@
 |---|---|---|
 | `npm run typecheck` | tipos | ~5 s |
 | `npm test` | 73 testes unitários (limites, manifestos, soneca, preenchimento, exportar/importar, log, estrutura de respostas) | ~2 s |
-| `npm run smoke` | app real: limites, grid, modais, Eco, Soneca, watchdog, navegação externa bloqueada (36 checks) | ~1 min |
+| `npm run smoke` | app real: limites, grid, modais, Eco, Soneca, watchdog, navegação externa bloqueada (41 checks) | ~1 min |
 | `npm run fill-test` | script de preenchimento contra páginas-fixture (13 checks) | ~10 s |
 | `npm run tap-test` | leitura de rede: grava só estrutura, sem valores, e desliga ao voltar a none (7 checks) | ~10 s |
 | `npm run pack:dir` e depois `node scripts/packed-check.mjs` | o executável empacotado enxerga os 4 servidores e o nome `idle-grid` | ~2 min |
@@ -47,3 +47,11 @@ Na seção **Preencher login**, o seletor do servidor tem a opção **Login + le
 - [ ] Soneca: a conta em Zzz/Descanso continua rendendo com a view fechada? (O botão Soneca não inicia o descanso no jogo; você inicia lá.)
 - [ ] Durações de soneca de PIW e Sigma (padrão 6 h, teto 48 h, não verificado).
 - [ ] Desempenho com 4 a 8 contas logadas (a medição feita foi só em telas de login).
+
+## 6. Bandeja e atalhos
+
+- Fechar a janela (X) **esconde** o app na bandeja; os jogos continuam rodando. Para encerrar de verdade: **Sair** no menu da bandeja ou `Ctrl+Q`.
+- Clique no ícone da bandeja para mostrar a janela. Abrir o app de novo também a mostra.
+- `Ctrl+E` liga/desliga o Eco em todas as contas. `Ctrl+Shift+H` esconde na bandeja. `Ctrl+Q` sai.
+- Os atalhos são do menu da janela, não globais: não tomam teclas de outros programas. Testado pelo menu; **não verificado** com o foco dentro de uma view de jogo (confira à mão).
+- O ícone é um quadrado azul provisório em `assets/tray.png`; troque por um seu quando quiser.
