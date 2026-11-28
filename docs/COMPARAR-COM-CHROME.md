@@ -45,3 +45,18 @@ Leitura (1ª rodada):
 - **RAM:** o Chrome usou menos. Contra o equivalente isolado (8 janelas), o idle-grid usou cerca de 23% a mais de RAM privada. O app **não** ganha em memória.
 - **CPU:** sem Eco, parecida. Com Eco, caiu cerca de 80% contra o Chrome, mantendo os jogos rodando. É a vantagem real.
 - **Limites desta medição:** uma rodada só (a variação entre rodadas já passou de 30% em medições anteriores); páginas de login, não jogo logado; o Playwright mantém as abas do Chrome "visíveis", então **o freio de abas em segundo plano do Chrome não aparece aqui** (as 8 abas reportaram visível). O cenário de uso real do navegador, com abas escondidas, pode dar CPU menor e jogo parado: só o roteiro manual mostra isso.
+
+## Teste real: 2 contas logadas (Sigma + PokeIdle IO), medido com `scripts/measure-running.mjs` (28/11/2026)
+
+| Cenário | Processos | RAM privada | RAM working set | CPU (% da máquina) |
+|---|---|---|---|---|
+| Chrome, 2 abas logadas (em segundo plano) | 15 a 16 | 1613 a 1886 MB | 1569 a 1642 MB | 0 a 0,9 |
+| idle-grid, 2 contas visíveis (Eco desligado) | 7 | 1844 MB | 1772 MB | 20,1 |
+| idle-grid, 2 contas com Eco | 7 | 1210 MB | 1547 MB | 1,4 |
+
+Leitura:
+- Com jogo logado e 2 contas, a RAM do app **não** ficou acima da do Chrome (a diferença de +23% a +41% vista só com telas de login não se confirmou).
+- O gasto de CPU do app sem Eco (20%) vem de desenhar as views visíveis; com Eco cai para ~1,4%, equivalente ao Chrome em segundo plano.
+- A RAM privada caiu com o Eco (1844 → 1210 MB), mas o working set (RAM física) ficou praticamente igual (1772 → 1547 MB). Não investiguei a causa; trate a queda de memória privada com cautela.
+- Observação do usuário: no Chrome o jogo segue rodando em segundo plano e, ao voltar, faz uma animação para recuperar o que não foi desenhado. O Eco do app tem o mesmo efeito.
+- Limites: uma medição por cenário, 2 contas, Chrome do dia a dia (com extensões).
