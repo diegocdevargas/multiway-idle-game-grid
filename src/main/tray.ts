@@ -1,5 +1,6 @@
 import { app, BrowserWindow, Menu, nativeImage, Tray } from 'electron'
 import { join } from 'node:path'
+import { CH } from '../shared/ipc-contract'
 import type { ViewManager } from './viewManager'
 
 /**
@@ -11,11 +12,15 @@ export function installTray(win: BrowserWindow, views: ViewManager, isQuitting: 
   const show = () => { if (win.isDestroyed()) return; if (win.isMinimized()) win.restore(); win.show(); win.focus() }
   const toggleEco = () => views.setEco('all', views.ecoIds().length === 0)
 
+  win.on('enter-full-screen', () => win.webContents.send(CH.fullscreen, true))
+  win.on('leave-full-screen', () => win.webContents.send(CH.fullscreen, false))
   win.on('close', e => { if (!isQuitting()) { e.preventDefault(); win.hide() } })
 
   const template: Electron.MenuItemConstructorOptions[] = [
     { label: 'Mostrar idle-grid', click: show },
     { id: 'eco', label: 'Eco em todas (liga/desliga)', accelerator: 'CommandOrControl+E', click: toggleEco },
+    { id: 'fullscreen', label: 'Tela cheia da janela', accelerator: 'F11', click: () => win.setFullScreen(!win.isFullScreen()) },
+    { id: 'zoom', label: 'Ampliar/restaurar a conta em foco', accelerator: 'CommandOrControl+Shift+F', click: () => win.webContents.send(CH.zoomToggle, views.focusedPaneId()) },
     { id: 'hide', label: 'Esconder na bandeja', accelerator: 'CommandOrControl+Shift+H', click: () => win.hide() },
     { type: 'separator' },
     { id: 'quit', label: 'Sair', accelerator: 'CommandOrControl+Q', click: () => app.quit() },

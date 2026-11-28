@@ -45,3 +45,6 @@ legend { color: var(--mut); font-size: 12px; padding: 0 4px }
 #dash .card.bad { border-color: var(--bad) }
 #dash .card.warn { border-color: #e0b341 }
 #dash .card.ok .st { color: #6bd68a }
+body.fs { grid-template-columns: 1fr }
+body.fs #side { display: none }
+body.fs #dash { left: 0 }

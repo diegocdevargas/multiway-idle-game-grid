@@ -27,6 +27,16 @@ const api: GridAPI = {
   exportData: () => ipcRenderer.invoke(CH.exportData),
   importData: () => ipcRenderer.invoke(CH.importData),
   getMetrics: () => ipcRenderer.invoke(CH.getMetrics),
+  onFullscreen: cb => {
+    const h = (_e: unknown, on: boolean) => cb(on)
+    ipcRenderer.on(CH.fullscreen, h)
+    return () => { ipcRenderer.removeListener(CH.fullscreen, h) }
+  },
+  onZoomToggle: cb => {
+    const h = (_e: unknown, id: string | null) => cb(id)
+    ipcRenderer.on(CH.zoomToggle, h)
+    return () => { ipcRenderer.removeListener(CH.zoomToggle, h) }
+  },
   onPaneState: cb => {
     const h = (_e: unknown, id: string, s: PaneState) => cb(id, s)
     ipcRenderer.on(CH.paneState, h)

@@ -84,6 +84,7 @@ async function refresh(): Promise<void> {
       })] : []),
       el('button', { type: 'button', textContent: eco.has(a.id) ? 'Sair do Eco' : 'Eco', disabled: !a.open, onclick: () => act(grid.setEco(a.id, !eco.has(a.id))) }),
       el('button', { type: 'button', textContent: hasCreds.has(a.id) ? 'Login ✓' : 'Login', title: 'Salvar usuário e senha (criptografados no Windows)', onclick: () => credModal(a) }),
+      el('button', { type: 'button', textContent: zoomId === a.id ? 'Reduzir' : 'Ampliar', disabled: !a.open, title: 'Ocupa o grid inteiro com esta conta (Esc volta)', onclick: () => setZoom(zoomId === a.id ? null : a.id) }),
       el('button', { type: 'button', textContent: 'Recarregar', disabled: !a.open, onclick: () => act(grid.reloadView(a.id)) }),
       el('button', { type: 'button', textContent: armedRemove === a.id ? 'Confirmar?' : 'Remover', onclick: () => remove(a) }),
     )
@@ -139,8 +140,17 @@ async function remove(a: Account): Promise<void> {
   await act(grid.removeAccount(a.id, true))
 }
 
+// Ampliar: só a conta ampliada ganha célula (ocupa o grid todo); as outras ficam sem retângulo, então o main
+// as esconde (setVisible(false)) mas elas SEGUEM rodando. É só layout: nenhuma view é recriada.
+let zoomId: string | null = null
+function setZoom(id: string | null): void {
+  zoomId = id
+  void refresh()
+}
+
 function renderCells(): void {
-  const open = accounts.filter(a => a.open)
+  if (zoomId && !accounts.some(a => a.id === zoomId && a.open)) zoomId = null
+  const open = accounts.filter(a => a.open && (!zoomId || a.id === zoomId))
   const g = $('grid'); g.replaceChildren()
   if (open.length === 0) { g.style.gridTemplateColumns = '1fr'; g.append(el('div', { className: 'empty', textContent: 'Nenhuma conta aberta' })); sendLayout(); return }
   const cols = Math.ceil(Math.sqrt(open.length)), rows = Math.ceil(open.length / cols)
@@ -274,6 +284,7 @@ async function init(): Promise<void> {
     if (!$('modal').hidden) modal(false)
     else if (!$('cmodal').hidden) { ;($('cpass') as HTMLInputElement).value = ''; credModal(null) }
     else if (dashOpen) setDash(false)
+    else if (zoomId) setZoom(null)
   })
   ;($('form') as HTMLFormElement).onsubmit = async e => {
     e.preventDefault()
@@ -286,6 +297,8 @@ async function init(): Promise<void> {
     if (!r.ok) alertInline(r.error)
     await refresh()
   }
+  grid.onFullscreen(on => document.body.classList.toggle('fs', on))
+  grid.onZoomToggle(focused => setZoom(zoomId ? null : focused))
   $('dashbtn').onclick = () => setDash(!dashOpen)
   $('ecoall').onclick = () => {
     const open = accounts.filter(a => a.open)

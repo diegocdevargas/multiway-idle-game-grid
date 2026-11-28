@@ -13,6 +13,7 @@
     "bench": "npm run build && node scripts/bench.mjs",
     "fill-test": "node scripts/fill-test.mjs",
     "tap-test": "node scripts/tap-test.mjs",
+    "zoom-test": "npm run build && node scripts/zoom-test.mjs",
     "start": "npm run build && electron .",
     "dist": "npm run build && electron-builder",
     "pack:dir": "npm run build && electron-builder --dir"

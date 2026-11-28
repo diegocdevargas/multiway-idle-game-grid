@@ -60,3 +60,9 @@ Na seção **Preencher login**, o seletor do servidor tem a opção **Login + le
 
 Botão **Dashboard** na lateral: esconde as views dos jogos e mostra uma carta por conta (estado, soneca restante, RAM/CPU) e os totais. Escape ou **Voltar ao grid** retorna. Estados: ● aberta, 🌙 Eco, ⏳ soneca, ⚠️ soneca com menos de 1 h ou vencida, 🔴 travou/caída.
 Ouro/h, shiny e depósito **ainda não aparecem**: dependem de adaptador por jogo, que depende do arquivo `fixtures` (seção 2b).
+
+## 8. Ampliar uma conta e tela cheia
+
+- **Ampliar:** botão na linha da conta (só aparece habilitado se a conta está aberta). A conta ocupa o grid inteiro; as outras ficam escondidas, mas **seguem rodando**. **Reduzir**, `Esc` (com o foco na lateral) ou `Ctrl+Shift+F` (com o foco dentro do jogo) voltam ao grid.
+- **Tela cheia da janela:** `F11` (ou menu). A lateral some e o grid ocupa a tela toda; `F11` de novo volta. Combina com Ampliar: Ampliar + F11 = uma conta em tela cheia.
+- Teste: `npm run zoom-test` (9 checks).

@@ -211,6 +211,12 @@ export class ViewManager {
     if (id) this.panes.get(id)?.view.webContents.focus()
   }
 
+  /** Qual view de jogo tem o foco do teclado agora (para o atalho de ampliar). */
+  focusedPaneId(): string | null {
+    for (const [id, p] of this.panes) if (!p.view.webContents.isDestroyed() && p.view.webContents.isFocused()) return id
+    return null
+  }
+
   has(id: string): boolean { return this.panes.has(id) }
   openIds(): string[] { return [...this.panes.keys()] }
   get focusedId(): string | null { return this.focused }
