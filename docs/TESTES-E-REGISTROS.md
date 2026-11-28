@@ -83,3 +83,7 @@ Cada servidor tem uma cor e uma sigla (PIW azul "PW", IO verde "IO", BR laranja 
 | `--js-flags=--max-old-space-size=192` | 4910 MB | 39,6% | 34,2% |
 
 Conclusões: o Eco não reduz RAM (mesma ordem de grandeza ligado ou desligado); duas rodadas iguais variaram 3,6 vs 5,5 GB, então a diferença do modo fraco está dentro do ruído e **não foi adotado**; o limite de heap de 192 MB **quebrou o ganho de CPU do Eco** (34% em vez de ~6%). Nenhuma flag foi aplicada ao app.
+
+## 11. Teto do grid ilimitado
+
+O campo **Teto do grid** aceita `0` = ilimitado (e até 1000). O limite por servidor continua valendo (PIW 4, IO 4, BR 1, Sigma 2), então na prática o máximo é o total de contas cadastradas. Cada conta aberta custa de 150 a 500 MB de RAM: com muitas abertas, use o Eco.

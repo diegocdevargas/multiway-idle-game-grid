@@ -28,9 +28,15 @@ describe('teto do grid', () => {
     expect(canOpenView(accounts, 'c', 3).ok).toBe(true)
     expect(canOpenView(accounts, 'a', 2).ok).toBe(true)
   })
+  it('teto 0 = ilimitado: abre sempre, mesmo com muitas abertas', () => {
+    const many = Array.from({ length: 30 }, (_, i) => acc('a' + i, 'x', true)).concat([acc('novo', 'x', false)])
+    expect(canOpenView(many, 'novo', 0).ok).toBe(true)
+    expect(canOpenView(many, 'novo', 30).ok).toBe(false)
+  })
   it('id inexistente é erro, não crash', () => expect(canOpenView([], 'zzz', 8).ok).toBe(false))
-  it('gridCap só aceita inteiro de 1 a 8', () => {
-    expect([0, 9, 1.5, '3', null].map(clampGridCap)).toEqual([null, null, null, null, null])
+  it('gridCap aceita inteiro de 0 (ilimitado) a 1000', () => {
+    expect([-1, 1001, 1.5, '3', null, NaN].map(clampGridCap)).toEqual([null, null, null, null, null, null])
+    expect([0, 1, 8, 20, 1000].map(clampGridCap)).toEqual([0, 1, 8, 20, 1000])
     expect(clampGridCap(8)).toBe(8)
   })
 })

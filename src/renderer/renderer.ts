@@ -67,7 +67,7 @@ async function refresh(): Promise<void> {
   accounts = await grid.listAccounts()
   for (const a of accounts) { if (await grid.hasCredentials(a.id)) hasCreds.add(a.id); else hasCreds.delete(a.id) }
   const usage = await grid.getUsage()
-  $('usage').textContent = `Grid ${usage.grid.open}/${usage.grid.cap} · ` +
+  $('usage').textContent = `Grid ${usage.grid.open}/${usage.grid.cap === 0 ? '∞' : usage.grid.cap} · ` +
     Object.entries(usage.servers).filter(([, u]) => u.used > 0)
       .map(([id, u]) => `${serverNames.get(id) ?? id} ${u.used}/${u.max}`).join(' · ')
   ;($('cap') as HTMLInputElement).value = String(usage.grid.cap)

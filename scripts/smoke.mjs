@@ -25,6 +25,7 @@ const piw = await call(`grid.addAccount('idleworld', 'PIW1')`)
 check('PIW: conta aceita', piw.ok)
 
 // abrir view e layout
+check('teto 0 (ilimitado) é aceito; 1001 e negativo não', (await call(`grid.setGridCap(0)`)).ok && !(await call(`grid.setGridCap(1001)`)).ok && !(await call(`grid.setGridCap(-1)`)).ok && (await call('grid.getUsage()')).grid.cap === 0)
 await call(`grid.setGridCap(1)`)
 const o1 = await call(`grid.openView(${JSON.stringify(piw.value.id)})`)
 check('view abre', o1.ok)

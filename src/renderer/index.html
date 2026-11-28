@@ -24,8 +24,8 @@
       <p class="muted">Preencher login roda um script na página só para digitar usuário e senha; nunca clica em Entrar nem toca no captcha. Ler respostas de rede não injeta nada: o app observa o que a página já recebe e grava só nomes e tipos de campo (nunca valores) em fixtures/. Tudo começa desligado.</p>
       <div id="injlist"></div>
     </fieldset>
-    <label class="cap">Teto do grid
-      <input id="cap" type="number" min="1" max="8" value="8">
+    <label class="cap" title="0 = ilimitado. Cada conta aberta custa de 150 a 500 MB de RAM">Teto do grid (0 = ilimitado)
+      <input id="cap" type="number" min="0" max="1000" value="8">
     </label>
   </aside>
   <main id="grid" aria-label="Grade de contas"></main>

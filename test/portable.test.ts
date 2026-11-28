@@ -36,8 +36,8 @@ describe('importação respeita os mesmos limites da UI', () => {
     expect(r.ok && r.value.accounts).toHaveLength(0)
     expect(r.ok && r.value.skipped[0]).toMatch(/desconhecido/)
   })
-  it('teto do grid fora de 1..8 é ignorado', () => {
-    const r = planImport(file([], { gridCap: 20 }), server, [])
+  it('teto do grid inválido é ignorado', () => {
+    const r = planImport(file([], { gridCap: -3 }), server, [])
     expect(r.ok && r.value.gridCap).toBeNull()
     expect(planImport(file([], { gridCap: 5 }), server, []).ok && (planImport(file([], { gridCap: 5 }), server, []) as { value: { gridCap: number } }).value.gridCap).toBe(5)
   })

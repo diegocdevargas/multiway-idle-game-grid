@@ -10,15 +10,17 @@ export function canCreateAccount(srv: ServerManifest | undefined, accounts: Acco
   return ok()
 }
 
-/** Teto do grid conta só contas ABERTAS. */
+/** Teto do grid: 0 = ilimitado. Conta só contas ABERTAS. */
+export const UNLIMITED_GRID = 0
+
 export function canOpenView(accounts: Account[], id: string, gridCap: number): Result {
   const acc = accounts.find(a => a.id === id)
   if (!acc) return err('conta inexistente')
   if (acc.open) return ok()
-  if (accounts.filter(a => a.open).length >= gridCap)
+  if (gridCap !== UNLIMITED_GRID && accounts.filter(a => a.open).length >= gridCap)
     return err(`Grid cheio (${gridCap}). Feche uma conta ou aumente o teto em Configurações`)
   return ok()
 }
 
 export const clampGridCap = (n: unknown): number | null =>
-  typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 8 ? n : null
+  typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 1000 ? n : null

@@ -93,7 +93,7 @@ export function registerIpc(win: BrowserWindow, store: AccountStore, registry: S
   }, { grid: { open: 0, cap: 0 }, servers: {} } as Usage)
   handle(CH.setGridCap, z.tuple([z.number()]), ([n]) => {
     const cap = clampGridCap(n)
-    if (cap === null) return err('teto do grid deve ser de 1 a 8')
+    if (cap === null) return err('teto do grid deve ser um inteiro de 0 (ilimitado) a 1000')
     store.setGridCap(cap)
     return ok()
   }, bad)
