@@ -30,7 +30,18 @@ Cenários: Chrome com 8 abas na mesma janela; Chrome com 8 janelas de contextos 
 | idle-grid, Eco desligado | 25 | 3162 MB | 5385 MB | 38,9 |
 | idle-grid, Eco ligado | 25 | 3569 MB | 5736 MB | 5,9 |
 
-Leitura:
+### Segunda rodada
+
+| Cenário | RAM privada | CPU |
+|---|---|---|
+| Chrome, 8 abas | 239 MB (**inválida**: só 6 processos, as abas não carregaram) | 0 |
+| Chrome, 8 janelas isoladas | 2421 MB | 32,3 |
+| idle-grid, Eco desligado | 3413 MB | 31,1 |
+| idle-grid, Eco ligado | 3734 MB | 5,9 |
+
+Comparando as duas rodadas (só os cenários válidos): Chrome isolado 2565 → 2421 MB; idle-grid 3162 → 3413 MB (diferença para o Chrome isolado: +23% e +41%); CPU sem Eco 30,7/38,9 contra 32,3/31,1 (empate); CPU com Eco 5,9 nas duas. A RAM a mais do app se repete e fica entre 23% e 41%; o ganho de CPU do Eco é estável. O script agora avisa quando uma medição sai com poucos processos.
+
+Leitura (1ª rodada):
 - **RAM:** o Chrome usou menos. Contra o equivalente isolado (8 janelas), o idle-grid usou cerca de 23% a mais de RAM privada. O app **não** ganha em memória.
 - **CPU:** sem Eco, parecida. Com Eco, caiu cerca de 80% contra o Chrome, mantendo os jogos rodando. É a vantagem real.
 - **Limites desta medição:** uma rodada só (a variação entre rodadas já passou de 30% em medições anteriores); páginas de login, não jogo logado; o Playwright mantém as abas do Chrome "visíveis", então **o freio de abas em segundo plano do Chrome não aparece aqui** (as 8 abas reportaram visível). O cenário de uso real do navegador, com abas escondidas, pode dar CPU menor e jogo parado: só o roteiro manual mostra isso.

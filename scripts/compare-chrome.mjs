@@ -46,6 +46,7 @@ async function measure(label, root, extra = '') {
   const cpuPct = ((last.cpuS - first.cpuS) / ((Date.now() - t0) / 1000)) / cores * 100
   const avg = a => Math.round(a.reduce((x, y) => x + y, 0) / a.length)
   const r = { label, processos: last.n, ramPrivadaMB: avg(rams), ramWorkingSetMB: avg(ws), cpuPctDaMaquina: Math.round(cpuPct * 10) / 10, nota: extra }
+  if (last.n < 10) console.log('AVISO: poucos processos (' + last.n + '): as páginas provavelmente não carregaram; descarte esta medição e rode de novo.')
   console.log(JSON.stringify(r)); return r
 }
 
