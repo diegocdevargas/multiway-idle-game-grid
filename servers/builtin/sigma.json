@@ -6,7 +6,8 @@
   "startUrl": "https://poke.sigmaproject.online/",
   "limits": { "maxAccounts": 2, "source": "site oficial: Up to two per person", "verifiedAt": "2026-11-27" },
   "offline": { "kind": "sleep", "hoursFree": null, "hoursVip": null },
-  "injection": { "default": "none", "max": "none" },
+  "injection": { "default": "none", "max": "login" },
+  "login": { "auto": true },
   "adapter": { "type": "generic" },
   "currencies": [],
   "shinyRate": null

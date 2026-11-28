@@ -2,7 +2,7 @@
 import { app, BrowserWindow } from 'electron'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { buildFillScript, buildProbeScript } from '../../src/main/loginFill'
+import { buildFillScript, buildProbeScript, selectorsOf } from '../../src/main/loginFill'
 
 // aspas, crase, ${} e </script>: tudo que quebraria uma concatenação ingênua. (Quebra de linha não vale: o <input> a remove.)
 const USER = 'meu"user'
@@ -10,7 +10,7 @@ const PASS = "pa'ss`${x}</script>word"
 const results: boolean[] = []
 const check = (name: string, pass: boolean, extra = '') => { results.push(pass); console.log(`${pass ? 'OK  ' : 'FAIL'} ${name} ${extra}`) }
 
-const sel = (id: string) => JSON.parse(readFileSync(join(process.cwd(), 'servers', 'builtin', `${id}.json`), 'utf8')).login as { userSelector: string; passSelector: string }
+const sel = (id: string) => { const [userSelector, passSelector] = selectorsOf(JSON.parse(readFileSync(join(process.cwd(), 'servers', 'builtin', `${id}.json`), 'utf8')).login); return { userSelector, passSelector } }
 
 const TRACK = `<script>
   window.__events = []; window.__submitted = false; window.__clicked = false;
@@ -61,6 +61,16 @@ app.whenReady().then(async () => {
     check(`${id}: preencheu o formulário de login, não o de cadastro`, r.dom.v['u'] === USER && r.dom.v['p'] === PASS && !r.dom.v['reg-user'] && !r.dom.v['reg-pass'])
     check(`${id}: Turnstile intocado, sem envio nem clique`, r.dom.v['cf'] === '' && !r.dom.submitted && !r.dom.clicked)
   }
+
+  // Sigma: sem seletores conhecidos; modo auto acha o formulário de login e ignora o de cadastro (2 senhas) e o de recuperação.
+  const SIGMA = '<body>' + TRACK + '<form id="reg"><input id="r-nick" type="text"><input id="r-email" type="email"><input id="r-p1" type="password"><input id="r-p2" type="password"></form>'
+    + '<form id="forgot"><input id="f-email" type="email"></form>'
+    + '<form id="login"><input id="s-user" type="text"><input id="s-pass" type="password"><input type="hidden" id="cf" value=""><button type="submit">Entrar</button></form></body>'
+  const sg = await run(win, SIGMA, sel('sigma'))
+  check('sigma (auto): preencheu o login, não o cadastro nem o esqueci-senha', sg.dom.v['s-user'] === USER && sg.dom.v['s-pass'] === PASS && !sg.dom.v['r-nick'] && !sg.dom.v['r-email'] && !sg.dom.v['r-p1'] && !sg.dom.v['r-p2'] && !sg.dom.v['f-email'])
+  check('sigma (auto): sem envio, clique nem captcha', !sg.dom.submitted && !sg.dom.clicked && sg.dom.v['cf'] === '')
+  const sgOnlyReg = await run(win, '<body><form><input type="text"><input type="password"><input type="password"></form></body>', sel('sigma'))
+  check('sigma (auto): só cadastro na tela => não preenche nada', sgOnlyReg.probe.form === false && sgOnlyReg.filled === false)
 
   const pre = await run(win, PIW, sel('idleworld'), `document.getElementById('u').value = 'ja-digitado'`)
   check('não sobrescreve valor já digitado', pre.dom.v['u'] === 'ja-digitado' && pre.dom.v['p'] === PASS)

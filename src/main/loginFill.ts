@@ -20,11 +20,36 @@ export function decideFill(level: InjectionLevel, hasCredentials: boolean, probe
   return atLeast(level, 'login') && hasCredentials && probe.form && (probe.userEmpty || probe.passEmpty)
 }
 
+/** Valor especial no lugar dos seletores: acha sozinho o formulário de login (um único campo de senha visível). */
+export const AUTO = '@auto'
+export const selectorsOf = (l: { userSelector?: string; passSelector?: string; auto?: boolean }): [string, string] =>
+  l.auto || !l.userSelector || !l.passSelector ? [AUTO, AUTO] : [l.userSelector, l.passSelector]
+
+/**
+ * Trecho de JS que define `vis`, `u` e `p`. Só conta como tela de login se os campos estiverem VISÍVEIS
+ * (SPAs costumam esconder o formulário em vez de removê-lo). No modo auto ignora cadastro (2+ senhas visíveis)
+ * e campos de senha nova, e usa como usuário o último campo de texto/e-mail antes da senha, no mesmo formulário.
+ */
+function locate(userSel: string, passSel: string): string {
+  const vis = 'const vis = el => !!el && (el.checkVisibility ? el.checkVisibility() : true);'
+  if (userSel === AUTO) {
+    return `${vis}
+    let u = null, p = null;
+    for (const c of document.querySelectorAll('input[type=password]')) {
+      if (!vis(c) || c.autocomplete === 'new-password') continue;
+      const scope = c.form || document;
+      if ([...scope.querySelectorAll('input[type=password]')].filter(vis).length !== 1) continue;
+      const before = [...scope.querySelectorAll('input')].filter(i => vis(i) && ['text', 'email', ''].includes(i.type) && (i.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING));
+      if (before.length) { u = before[before.length - 1]; p = c; break; }
+    }`
+  }
+  return `${vis}
+    const u = document.querySelector(${JSON.stringify(userSel)}), p = document.querySelector(${JSON.stringify(passSel)});`
+}
+
 /** Lê só a presença do formulário e se os campos estão vazios. Não altera nada. */
 export function buildProbeScript(userSel: string, passSel: string): string {
-  // Só conta como tela de login se os campos estiverem VISÍVEIS: SPAs costumam esconder o formulário em vez de removê-lo.
-  return `(() => { const vis = el => !!el && (el.checkVisibility ? el.checkVisibility() : true);
-    const u = document.querySelector(${JSON.stringify(userSel)}), p = document.querySelector(${JSON.stringify(passSel)});
+  return `(() => { ${locate(userSel, passSel)}
     const ok = vis(u) && vis(p);
     return { form: ok, userEmpty: ok && !u.value, passEmpty: ok && !p.value } })()`
 }
@@ -35,8 +60,7 @@ export function buildProbeScript(userSel: string, passSel: string): string {
  */
 export function buildFillScript(userSel: string, passSel: string, user: string, pass: string): string {
   return `(() => {
-    const u = document.querySelector(${JSON.stringify(userSel)}), p = document.querySelector(${JSON.stringify(passSel)});
-    const vis = el => !!el && (el.checkVisibility ? el.checkVisibility() : true);
+    ${locate(userSel, passSel)}
     if (!vis(u) || !vis(p)) return false;
     const set = (el, v) => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);

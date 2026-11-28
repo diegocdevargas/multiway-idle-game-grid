@@ -39,10 +39,12 @@ export const manifestSchema = z.object({
   adapter: z.object({ type: z.enum(['generic', 'declarative']), file: z.string().optional() }).default({ type: 'generic' }),
   // Nível 1 (declarativo): só strings de seletor CSS, executadas por um script fixo do app. Nunca código do manifesto.
   login: z.object({
-    userSelector: z.string().min(1).max(200),
-    passSelector: z.string().min(1).max(200),
+    userSelector: z.string().min(1).max(200).optional(),
+    passSelector: z.string().min(1).max(200).optional(),
+    // Sem seletores conhecidos: acha o formulário com exatamente UM campo de senha visível (login, não cadastro).
+    auto: z.boolean().optional(),
     loginPath: z.string().regex(/^\/[A-Za-z0-9/_-]*$/).max(60).optional(), // caminho da tela de login, se for distinto
-  }).optional(),
+  }).refine(l => l.auto === true || (!!l.userSelector && !!l.passSelector), { message: 'login precisa de auto:true ou dos dois seletores' }).optional(),
   currencies: z.array(z.string()).default([]),
   rmt: z.object({ allowed: z.boolean().nullable(), note: z.string().optional() }).optional(),
   shinyRate: z.number().nullable().optional(),

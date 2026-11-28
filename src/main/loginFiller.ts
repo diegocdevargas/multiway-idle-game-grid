@@ -1,7 +1,7 @@
 import type { WebContents } from 'electron'
 import type { ServerManifest } from '../shared/manifest.schema'
 import type { AccountStore } from './accountStore'
-import { atLeast, buildFillScript, buildProbeScript, decideFill, type Probe } from './loginFill'
+import { atLeast, buildFillScript, buildProbeScript, decideFill, selectorsOf, type Probe } from './loginFill'
 
 const WORLD_ID = 1001 // mundo isolado fixo: o JS da página não enxerga nossas variáveis
 const POLL_MS = 500
@@ -17,7 +17,8 @@ export class LoginFiller {
 
   attach(wc: WebContents, accountId: string, srv: ServerManifest): void {
     if (!srv.login) return
-    const sel = srv.login
+    const loginPath = srv.login.loginPath
+    const [userSel, passSel] = selectorsOf(srv.login)
     let run = 0
     let alerted = false
     let wasLoggedIn = false
@@ -33,12 +34,12 @@ export class LoginFiller {
         let probe: Probe | null = null
         try {
           if (atLeast(level, 'login')) {
-            probe = await wc.executeJavaScriptInIsolatedWorld(WORLD_ID, [{ code: buildProbeScript(sel.userSelector, sel.passSelector) }]) as Probe
+            probe = await wc.executeJavaScriptInIsolatedWorld(WORLD_ID, [{ code: buildProbeScript(userSel, passSel) }]) as Probe
           }
         } catch { /* página trocando; tenta de novo */ }
 
         let urlIsLogin = false
-        try { urlIsLogin = !!sel.loginPath && new URL(wc.getURL()).pathname === sel.loginPath } catch { /* ignora */ }
+        try { urlIsLogin = !!loginPath && new URL(wc.getURL()).pathname === loginPath } catch { /* ignora */ }
         const onLogin = !!probe?.form || urlIsLogin
         if (onLogin) sawLogin = true
         // Só avisa quando a sessão CAIU (já esteve dentro do jogo); abrir a conta na tela de login é esperado.
@@ -52,7 +53,7 @@ export class LoginFiller {
           const creds = this.store.readCredentials(accountId)
           if (creds) {
             try {
-              await wc.executeJavaScriptInIsolatedWorld(WORLD_ID, [{ code: buildFillScript(sel.userSelector, sel.passSelector, creds.user, creds.pass) }])
+              await wc.executeJavaScriptInIsolatedWorld(WORLD_ID, [{ code: buildFillScript(userSel, passSel, creds.user, creds.pass) }])
             } catch { /* tenta de novo */ }
             return // preencheu uma vez nesta carga
           }

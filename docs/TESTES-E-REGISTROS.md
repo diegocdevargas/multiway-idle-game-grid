@@ -6,7 +6,7 @@
 |---|---|---|
 | `npm run typecheck` | tipos | ~5 s |
 | `npm test` | 77 testes unitários (limites, manifestos, soneca, preenchimento, exportar/importar, log, estrutura de respostas) | ~2 s |
-| `npm run smoke` | app real: limites, grid, modais, Eco, Soneca, watchdog, navegação externa bloqueada (44 checks) | ~1 min |
+| `npm run smoke` | app real: limites, grid, modais, Eco, Soneca, watchdog, navegação externa bloqueada (44 checks; o de RAM da soneca depende de tempo e pode falhar de vez em quando: rode de novo) | ~1 min |
 | `npm run fill-test` | script de preenchimento contra páginas-fixture (13 checks) | ~10 s |
 | `npm run tap-test` | leitura de rede: grava só estrutura, sem valores, e desliga ao voltar a none (7 checks) | ~10 s |
 | `npm run pack:dir` e depois `node scripts/packed-check.mjs` | o executável empacotado enxerga os 4 servidores e o nome `idle-grid` | ~2 min |
@@ -18,7 +18,7 @@ O CI (`.github/workflows/ci.yml`) roda typecheck, testes e build. O smoke fica d
 1. `npm start`.
 2. **+ Adicionar conta**: escolha o servidor e dê um apelido. Limites: PIW 4, IO 4, BR 1, Sigma 2.
 3. Na linha da conta, **Login…**: digite usuário (ou e-mail) e senha e salve. Fica criptografado pelo sistema e nunca volta para a tela.
-4. Seção **Preencher login**: mude o servidor de `none` para `login`. Sem isso nada é preenchido. Sigma não aceita.
+4. Seção **Preencher login**: mude o servidor de `none` para `login`. Sem isso nada é preenchido. O Sigma aceita só esse nível (não lê rede). Nele o app acha sozinho o formulário de login, ignorando cadastro e recuperação de senha.
 5. **Abrir**: usuário e senha são preenchidos. **Você** resolve o Turnstile e clica em Entrar.
 
 Atenção: o PIW diz em `/rules` (seção 03): "Using any program, script or extension without staff permission is forbidden." O preenchimento é um script. Mantenha em `none` no PIW até a staff autorizar.

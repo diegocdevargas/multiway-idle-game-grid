@@ -66,10 +66,11 @@ await page.keyboard.press('Escape'); await sleep(300)
 check('Escape fecha o dashboard e a view volta', (await children())[0].vis === true && (await page.locator('#dash').isHidden()))
 
 // nível de injeção (preencher login) é opt-in e respeita o teto do manifesto
-check('Sigma não aceita preencher login', !(await call(`grid.setInjectionLevel('sigma', 'login')`)).ok)
+check('Sigma aceita preencher login mas não ler rede', (await call(`grid.setInjectionLevel('sigma', 'login')`)).ok && !(await call(`grid.setInjectionLevel('sigma', 'readonly')`)).ok)
+await call(`grid.setInjectionLevel('sigma', 'none')`)
 check('PIW aceita preencher login', (await call(`grid.setInjectionLevel('idleworld', 'login')`)).ok)
 check('nível aparece em getInjectionLevels', (await call(`grid.getInjectionLevels()`)).idleworld === 'login')
-check('BR aceita ler respostas (teto readonly), Sigma não', (await call(`grid.setInjectionLevel('idlebr', 'readonly')`)).ok && !(await call(`grid.setInjectionLevel('sigma', 'readonly')`)).ok)
+check('BR aceita ler respostas (teto readonly)', (await call(`grid.setInjectionLevel('idlebr', 'readonly')`)).ok)
 await call(`grid.setInjectionLevel('idlebr', 'none')`)
 await call(`grid.setInjectionLevel('idleworld', 'none')`)
 

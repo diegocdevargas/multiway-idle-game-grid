@@ -12,7 +12,10 @@ describe('validateInjection', () => {
   it('aceita login no PIW, IO e BR', () => {
     for (const id of ['idleworld', 'pokeidleio', 'idlebr']) expect(validateInjection(reg.get(id), 'login').ok).toBe(true)
   })
-  it('Sigma não oferece login (max none)', () => expect(validateInjection(reg.get('sigma'), 'login').ok).toBe(false))
+  it('Sigma aceita só preencher login (max login), nunca ler rede', () => {
+    expect(validateInjection(reg.get('sigma'), 'login').ok).toBe(true)
+    expect(validateInjection(reg.get('sigma'), 'readonly').ok).toBe(false)
+  })
   it('BR recusa assist (max readonly)', () => expect(validateInjection(reg.get('idlebr'), 'assist').ok).toBe(false))
   it('recusa nível inexistente e servidor desconhecido', () => {
     expect(validateInjection(reg.get('idleworld'), 'root').ok).toBe(false)
