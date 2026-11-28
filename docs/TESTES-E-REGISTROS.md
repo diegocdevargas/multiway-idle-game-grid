@@ -5,9 +5,10 @@
 | Comando | O que prova | Tempo |
 |---|---|---|
 | `npm run typecheck` | tipos | ~5 s |
-| `npm test` | 68 testes unitários (limites, manifestos, soneca, preenchimento, exportar/importar, log) | ~2 s |
+| `npm test` | 73 testes unitários (limites, manifestos, soneca, preenchimento, exportar/importar, log, estrutura de respostas) | ~2 s |
 | `npm run smoke` | app real: limites, grid, modais, Eco, Soneca, watchdog, navegação externa bloqueada (36 checks) | ~1 min |
 | `npm run fill-test` | script de preenchimento contra páginas-fixture (13 checks) | ~10 s |
+| `npm run tap-test` | leitura de rede: grava só estrutura, sem valores, e desliga ao voltar a none (7 checks) | ~10 s |
 | `npm run pack:dir` e depois `node scripts/packed-check.mjs` | o executável empacotado enxerga os 4 servidores e o nome `idle-grid` | ~2 min |
 
 O CI (`.github/workflows/ci.yml`) roda typecheck, testes e build. O smoke fica de fora porque depende de janela e foco.
@@ -21,6 +22,10 @@ O CI (`.github/workflows/ci.yml`) roda typecheck, testes e build. O smoke fica d
 5. **Abrir**: usuário e senha são preenchidos. **Você** resolve o Turnstile e clica em Entrar.
 
 Atenção: o PIW diz em `/rules` (seção 03): "Using any program, script or extension without staff permission is forbidden." O preenchimento é um script. Mantenha em `none` no PIW até a staff autorizar.
+
+## 2b. Ler respostas de rede (M4, opcional)
+
+Na seção **Preencher login**, o seletor do servidor tem a opção **Login + ler respostas de rede**. Ela não injeta script: o app observa pelo depurador do Electron as respostas JSON que a página já recebe e grava só **nomes e tipos de campo** (nunca valores, query string ou cookies) em `%APPDATA%\idle-grid\fixtures\<servidor>.json`. Esses arquivos são a matéria-prima dos adaptadores e do dashboard: depois de jogar alguns minutos com a opção ligada, me envie o arquivo e eu escrevo o adaptador do jogo com os campos reais (ouro/h, shiny, depósito). Sem isso o dashboard não tem como saber os nomes dos campos, e eu não vou chutá-los.
 
 ## 3. Exportar e importar contas
 

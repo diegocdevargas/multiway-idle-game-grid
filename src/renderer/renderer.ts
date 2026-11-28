@@ -181,12 +181,15 @@ async function renderInjection(servers: { id: string; name: string; login?: unkn
   const levels = await grid.getInjectionLevels()
   const box = $('injlist'); box.replaceChildren()
   for (const s of servers.filter(x => x.login && x.injection.max !== 'none')) {
-    const cb = el('input', { type: 'checkbox', id: 'inj-' + s.id, checked: (levels[s.id] ?? 'none') !== 'none' }) as HTMLInputElement
-    cb.onchange = async () => {
-      const r = await grid.setInjectionLevel(s.id, cb.checked ? 'login' : 'none')
-      if (!r.ok) { alertInline(r.error); cb.checked = !cb.checked }
+    const opts: [string, string][] = [['none', 'Desligado'], ['login', 'Preencher login']]
+    if (['readonly', 'assist'].includes(s.injection.max)) opts.push(['readonly', 'Login + ler respostas de rede'])
+    const sel = el('select', { id: 'inj-' + s.id }, ...opts.map(([v, t]) => el('option', { value: v }, t))) as HTMLSelectElement
+    sel.value = levels[s.id] ?? 'none'
+    sel.onchange = async () => {
+      const r = await grid.setInjectionLevel(s.id, sel.value)
+      if (!r.ok) { alertInline(r.error); sel.value = levels[s.id] ?? 'none' } else levels[s.id] = sel.value
     }
-    box.append(el('label', {}, cb, s.name))
+    box.append(el('label', {}, s.name + ' ', sel))
   }
 }
 

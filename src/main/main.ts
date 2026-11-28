@@ -6,6 +6,7 @@ import { AccountStore } from './accountStore'
 import { registerIpc } from './ipc'
 import { LoginFiller } from './loginFiller'
 import { Logger } from './logger'
+import { NetworkTap } from './networkTap'
 import { startScheduler } from './scheduler'
 import { NoopOrchestrator } from './orchestrator'
 import { installSessionHardening } from './security'
@@ -49,11 +50,13 @@ async function boot(): Promise<void> {
   })
 
   const notify = (title: string, body: string) => { if (Notification.isSupported()) new Notification({ title, body }).show() }
-  const views = new ViewManager(win, store, registry, new LoginFiller(store, notify))
+  const tap = new NetworkTap(store, join(userData, 'fixtures'), m => log.warn(m))
+  const views = new ViewManager(win, store, registry, new LoginFiller(store, notify), tap)
+  app.on('before-quit', () => tap.flush())
   views.onState = (id, s) => { if (!win.isDestroyed()) win.webContents.send(CH.paneState, id, s) }
   registerIpc(win, store, registry, views, async partition => {
     await session.fromPartition(partition).clearStorageData()
-  })
+  }, () => tap.refresh())
   // M1: só a abertura; nenhum bot. A ControlApi expõe apenas controle e usa as mesmas validações.
   const paneStates = new Map<string, PaneState>()
   const prev = views.onState

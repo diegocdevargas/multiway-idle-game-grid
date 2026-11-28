@@ -15,7 +15,7 @@ const id = z.string().uuid()
 const text = (max: number) => z.string().trim().min(1).max(max)
 const rect = z.object({ x: z.number().finite(), y: z.number().finite(), width: z.number().finite(), height: z.number().finite() })
 
-export function registerIpc(win: BrowserWindow, store: AccountStore, registry: ServerRegistry, views: ViewManager, wipe: (partition: string) => Promise<void>): void {
+export function registerIpc(win: BrowserWindow, store: AccountStore, registry: ServerRegistry, views: ViewManager, wipe: (partition: string) => Promise<void>, onInjectionChange: () => void = () => {}): void {
   // Só a UI (webContents da janela principal) pode chamar; views de jogo não têm preload nem acesso.
   const fromUi = (e: IpcMainInvokeEvent) => e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame
 
@@ -56,6 +56,7 @@ export function registerIpc(win: BrowserWindow, store: AccountStore, registry: S
     const v = validateInjection(registry.get(serverId), level)
     if (!v.ok) return v
     store.setInjectionLevel(serverId, v.value)
+    onInjectionChange()
     return ok()
   }, bad)
   handle(CH.getInjectionLevels, z.tuple([]), () => store.injectionLevels(), {} as Record<string, string>)

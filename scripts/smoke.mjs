@@ -61,6 +61,8 @@ check('Escape fecha o modal de credenciais e mostra a view', (await children())[
 check('Sigma não aceita preencher login', !(await call(`grid.setInjectionLevel('sigma', 'login')`)).ok)
 check('PIW aceita preencher login', (await call(`grid.setInjectionLevel('idleworld', 'login')`)).ok)
 check('nível aparece em getInjectionLevels', (await call(`grid.getInjectionLevels()`)).idleworld === 'login')
+check('BR aceita ler respostas (teto readonly), Sigma não', (await call(`grid.setInjectionLevel('idlebr', 'readonly')`)).ok && !(await call(`grid.setInjectionLevel('sigma', 'readonly')`)).ok)
+await call(`grid.setInjectionLevel('idlebr', 'none')`)
 await call(`grid.setInjectionLevel('idleworld', 'none')`)
 
 // erro de limite continua visível depois do refresh
