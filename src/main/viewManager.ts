@@ -2,6 +2,7 @@ import { BrowserWindow, Notification, powerSaveBlocker, WebContentsView } from '
 import { err, ok, type PaneState, type Rect, type Result } from '../shared/types'
 import { AccountStore } from './accountStore'
 import { canOpenView } from './limits'
+import { validateSleep } from './sleepTracker'
 import { lockToOrigins, hardenSession } from './security'
 import type { ServerRegistry } from './serverRegistry'
 import { isRealLoadFailure, nextDelay } from './watchdog'
@@ -24,6 +25,9 @@ export class ViewManager {
     if (!acc) return err('conta inexistente')
     const srv = this.registry.get(acc.serverId)
     if (!srv) return err('servidor desconhecido')
+    // Abrir a conta acordaria ela (o jogo cancela quem volta cedo): só por wake(), de propósito.
+    if (acc.sleepUntil && acc.sleepUntil <= Date.now()) this.store.setSleep(id, null) // soneca já acabou: nada a cancelar
+    else if (acc.sleepUntil) return err('conta em soneca: use "Acordar" para abrir (isso cancela a soneca)')
     if (this.panes.has(id)) return ok()
     const gate = canOpenView(this.store.list(), id, this.store.gridCap)
     if (!gate.ok) return gate
@@ -58,6 +62,32 @@ export class ViewManager {
       p.view.setVisible(this.visibleFor(i))
     }
     return ok()
+  }
+
+  /** Soneca: registra o fim e DESTRÓI a view (libera RAM). O servidor segue progredindo sem a aba. */
+  markSleeping(id: string, hours: unknown, now = Date.now()): Result {
+    const acc = this.store.get(id)
+    if (!acc) return err('conta inexistente')
+    const dur = validateSleep(this.registry.get(acc.serverId), hours)
+    if (!dur.ok) return dur
+    this.destroy(id)
+    this.eco.delete(id)
+    this.store.setOpen(id, false)
+    this.store.setSleep(id, now + dur.value)
+    delete this.rects[id]
+    this.syncPowerBlocker()
+    this.onState(id, 'closed')
+    return ok()
+  }
+
+  /** Acordar = recriar a view (e o jogo cancela a soneca). Respeita o teto do grid. */
+  wake(id: string): Result {
+    const acc = this.store.get(id)
+    if (!acc) return err('conta inexistente')
+    const gate = canOpenView(this.store.list(), id, this.store.gridCap)
+    if (!gate.ok) return gate
+    this.store.setSleep(id, null)
+    return this.open(id)
   }
 
   ecoIds(): string[] { return [...this.eco] }

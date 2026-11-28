@@ -12,6 +12,7 @@ export interface Account {
   serverId: string
   nickname: string
   open: boolean
+  sleepUntil?: number // timestamp ms; presente = conta em soneca
 }
 
 export type PaneState = 'loading' | 'ready' | 'crashed' | 'failed' | 'closed'

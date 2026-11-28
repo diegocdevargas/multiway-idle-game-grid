@@ -88,5 +88,31 @@ check('watchdog recria a view após crash', kids.length === 1 && !kids[0].crashe
 await call(`grid.closeView(${JSON.stringify(piw.value.id)})`); await sleep(300)
 check('fechar remove a view', (await children()).length === 0)
 
+// soneca (M3)
+const io = await call(`grid.addAccount('pokeidleio', 'IO1')`)
+const sIO = await call(`grid.markSleeping(${JSON.stringify(io.value.id)}, 6)`)
+check('IO (sem offline) recusa soneca', !sIO.ok, sIO.error ?? '')
+const sBad = await call(`grid.markSleeping(${JSON.stringify(br1id)}, 13)`)
+check('duração acima do teto é recusada', !sBad.ok, sBad.error ?? '')
+const sOk = await call(`grid.markSleeping(${JSON.stringify(br1id)}, 6)`)
+check('BR entra em soneca', sOk.ok)
+const accs = await call(`grid.listAccounts()`)
+check('soneca guarda o horário de fim', accs.find(a => a.id === br1id)?.sleepUntil > Date.now())
+const oSl = await call(`grid.openView(${JSON.stringify(br1id)})`)
+check('abrir conta em soneca é recusado (não acorda sem querer)', !oSl.ok, oSl.error ?? '')
+await call(`grid.openView(${JSON.stringify(piw.value.id)})`); await sleep(500)
+const wFull = await call(`grid.wake(${JSON.stringify(br1id)})`)
+check('acordar respeita o teto do grid e mantém a soneca', !wFull.ok && (await call(`grid.listAccounts()`)).find(a => a.id === br1id).sleepUntil > 0, wFull.error ?? '')
+await call(`grid.closeView(${JSON.stringify(piw.value.id)})`); await sleep(300)
+const wOk = await call(`grid.wake(${JSON.stringify(br1id)})`); await sleep(800)
+check('acordar abre a view e cancela a soneca', wOk.ok && (await children()).length === 1 && !(await call(`grid.listAccounts()`)).find(a => a.id === br1id).sleepUntil)
+await sleep(2500)
+const before = (await call('grid.getMetrics()')).app
+await call(`grid.markSleeping(${JSON.stringify(br1id)}, 6)`); await sleep(2500)
+const after = (await call('grid.getMetrics()')).app
+check('dormir com a view aberta destrói a view', (await children()).length === 0)
+check('dormir libera processos e RAM de verdade', after.processes < before.processes && after.memMB < before.memMB,
+  `processos ${before.processes}->${after.processes}, RAM ${before.memMB}->${after.memMB} MB`)
+
 await app.close()
 process.exit(results.every(Boolean) ? 0 : 1)

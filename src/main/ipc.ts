@@ -47,6 +47,8 @@ export function registerIpc(win: BrowserWindow, store: AccountStore, registry: S
   handle(CH.openView, z.tuple([id]), ([i]) => views.open(i), bad)
   handle(CH.closeView, z.tuple([id]), ([i]) => views.close(i), bad)
   handle(CH.reloadView, z.tuple([id, z.boolean().optional()]), ([i, hard]) => views.reload(i, hard ?? false), bad)
+  handle(CH.markSleeping, z.tuple([id, z.number().finite()]), ([i, h]) => views.markSleeping(i, h), bad)
+  handle(CH.wake, z.tuple([id]), ([i]) => views.wake(i), bad)
   handle(CH.setEco, z.tuple([z.union([id, z.literal('all')]), z.boolean()]), ([i, on]) => views.setEco(i, on), bad)
   handle(CH.getMetrics, z.tuple([]), () => {
     const procs = app.getAppMetrics()

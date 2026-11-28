@@ -7,6 +7,15 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const states = new Map<string, PaneState>()
 let accounts: Account[] = []
 let serverNames = new Map<string, string>()
+let sleepDefaults = new Map<string, number>() // serverId -> horas padrão; só servidores com modo soneca
+const sleepHours = new Map<string, number>()  // horas digitadas por conta (sobrevive ao refresh)
+
+function remaining(until: number): string {
+  const ms = until - Date.now()
+  if (ms <= 0) return 'terminou'
+  const m = Math.ceil(ms / 60_000)
+  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m}min`
+}
 let eco = new Set<string>()
 let perAccount: Record<string, { memMB: number; cpu: number }> = {}
 
@@ -19,6 +28,10 @@ async function pollMetrics(): Promise<void> {
   const snap = await grid.getMetrics()
   perAccount = snap.perAccount
   eco = new Set(snap.eco)
+  for (const a of accounts) {
+    const n = document.getElementById('sl-' + a.id)
+    if (n && a.sleepUntil) n.textContent = `Soneca: ${remaining(a.sleepUntil)}`
+  }
   for (const [id] of Object.entries(perAccount)) {
     const n = document.getElementById('m-' + id)
     if (n) n.textContent = metricText(id)
@@ -31,7 +44,8 @@ async function pollMetrics(): Promise<void> {
   $('ecoall').textContent = list.length && eco.size === list.length ? 'Sair do Eco (todas)' : 'Eco em todas'
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...kids: (Node | string)[]) {
+// props soltas de propósito: a versão com Partial<HTMLElementTagNameMap[K]> estoura o tipo com muitos botões
+function el(tag: string, props: Record<string, unknown> = {}, ...kids: (Node | string)[]): HTMLElement {
   const n = Object.assign(document.createElement(tag), props)
   n.append(...kids)
   return n
@@ -48,10 +62,23 @@ async function refresh(): Promise<void> {
   const list = $('accounts'); list.replaceChildren()
   for (const a of accounts) {
     const st = states.get(a.id)
+    const canSleep = sleepDefaults.has(a.serverId) && !a.sleepUntil
+    const hoursInput = canSleep ? el('input', {
+      type: 'number', min: '1', max: '48', step: '1', className: 'hours', ariaLabel: 'Horas de soneca',
+      value: String(sleepHours.get(a.id) ?? sleepDefaults.get(a.serverId)),
+      oninput: (ev: Event) => sleepHours.set(a.id, Number((ev.target as HTMLInputElement).value)),
+    }) : null
     const btns = el('div', { className: 'btns' },
-      a.open
-        ? el('button', { type: 'button', textContent: 'Fechar', onclick: () => act(grid.closeView(a.id)) })
-        : el('button', { type: 'button', textContent: 'Abrir', onclick: () => act(grid.openView(a.id)) }),
+      a.sleepUntil
+        ? el('button', { type: 'button', textContent: 'Acordar', title: 'Abre a conta e cancela a soneca', onclick: () => act(grid.wake(a.id)) })
+        : a.open
+          ? el('button', { type: 'button', textContent: 'Fechar', onclick: () => act(grid.closeView(a.id)) })
+          : el('button', { type: 'button', textContent: 'Abrir', onclick: () => act(grid.openView(a.id)) }),
+      ...(hoursInput ? [hoursInput, el('button', {
+        type: 'button', textContent: armedSleep === a.id ? 'Zzz ativo no jogo? Confirmar' : 'Soneca',
+        title: 'Ative o Zzz/Descanso DENTRO do jogo antes. O app só fecha a view (libera RAM) e marca o fim; não inicia a soneca no jogo.',
+        onclick: () => sleepClick(a),
+      })] : []),
       el('button', { type: 'button', textContent: eco.has(a.id) ? 'Sair do Eco' : 'Eco', disabled: !a.open, onclick: () => act(grid.setEco(a.id, !eco.has(a.id))) }),
       el('button', { type: 'button', textContent: 'Recarregar', disabled: !a.open, onclick: () => act(grid.reloadView(a.id)) }),
       el('button', { type: 'button', textContent: armedRemove === a.id ? 'Confirmar?' : 'Remover', onclick: () => remove(a) }),
@@ -59,6 +86,7 @@ async function refresh(): Promise<void> {
     list.append(el('li', {},
       el('span', { className: 'name', textContent: a.nickname }),
       el('span', { className: 'muted', textContent: `${serverNames.get(a.serverId) ?? a.serverId}${st ? ' · ' + st : ''}` }),
+      ...(a.sleepUntil ? [el('span', { className: 'muted', id: 'sl-' + a.id, textContent: `Soneca: ${remaining(a.sleepUntil)}` })] : []),
       el('span', { className: 'muted', id: 'm-' + a.id, textContent: metricText(a.id) }),
       btns))
   }
@@ -82,6 +110,19 @@ function alertInline(msg: string): void {
 
 // sem confirm() nativo (dialog bloqueante): um segundo clique confirma.
 // O estado "armado" fica fora do DOM porque refresh() reconstrói a lista.
+// Soneca: o app NÃO inicia o Zzz/Descanso no jogo (não vê a página). Dois cliques para não fechar a view sem querer.
+let armedSleep: string | null = null
+async function sleepClick(a: Account): Promise<void> {
+  if (armedSleep !== a.id) {
+    armedSleep = a.id
+    setTimeout(() => { if (armedSleep === a.id) { armedSleep = null; void refresh() } }, 5000)
+    await refresh()
+    return
+  }
+  armedSleep = null
+  await act(grid.markSleeping(a.id, sleepHours.get(a.id) ?? sleepDefaults.get(a.serverId)!))
+}
+
 let armedRemove: string | null = null
 async function remove(a: Account): Promise<void> {
   if (armedRemove !== a.id) {
@@ -128,6 +169,7 @@ function modal(open: boolean): void {
 async function init(): Promise<void> {
   const servers = await grid.getServers()
   serverNames = new Map(servers.map(s => [s.id, s.name]))
+  sleepDefaults = new Map(servers.filter(s => s.offline?.kind === 'sleep').map(s => [s.id, s.offline?.hoursFree ?? 6]))
   const sel = $('srv') as HTMLSelectElement
   for (const s of servers) sel.append(el('option', { value: s.id, textContent: `${s.name} (máx. ${s.limits.maxAccounts})` }))
 

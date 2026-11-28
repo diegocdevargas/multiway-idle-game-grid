@@ -10,7 +10,9 @@ export interface ControlApi {
   openView(id: string): Result
   closeView(id: string): Result
   notify(title: string, body: string): void
-  // markSleeping / wake / setEco entram no M3
+  markSleeping(id: string, hours: number): Result
+  wake(id: string): Result
+  setEco(id: string | 'all', on: boolean): Result
 }
 
 export interface Orchestrator {

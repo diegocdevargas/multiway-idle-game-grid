@@ -10,7 +10,7 @@ export interface SecretBox {
   decrypt(blob: Buffer): string
 }
 
-interface Persisted { accounts: Omit<Account, 'open'>[]; creds: Record<string, string>; gridCap: number }
+interface Persisted { accounts: Omit<Account, 'open' | 'sleepUntil'>[]; creds: Record<string, string>; gridCap: number; sleeps: Record<string, number> }
 
 export class AccountStore {
   private data: Persisted
@@ -21,8 +21,8 @@ export class AccountStore {
     mkdirSync(dir, { recursive: true })
     this.file = join(dir, 'accounts.json')
     this.data = existsSync(this.file)
-      ? { accounts: [], creds: {}, gridCap: 8, ...JSON.parse(readFileSync(this.file, 'utf8')) }
-      : { accounts: [], creds: {}, gridCap: 8 }
+      ? { accounts: [], creds: {}, gridCap: 8, sleeps: {}, ...JSON.parse(readFileSync(this.file, 'utf8')) }
+      : { accounts: [], creds: {}, gridCap: 8, sleeps: {} }
   }
 
   private save(): void {
@@ -32,7 +32,15 @@ export class AccountStore {
   }
 
   list(): Account[] {
-    return this.data.accounts.map(a => ({ ...a, open: this.open.has(a.id) }))
+    return this.data.accounts.map(a => {
+      const sleepUntil = this.data.sleeps[a.id]
+      return { ...a, open: this.open.has(a.id), ...(sleepUntil ? { sleepUntil } : {}) }
+    })
+  }
+  sleeps(): Record<string, number> { return { ...this.data.sleeps } }
+  setSleep(id: string, until: number | null): void {
+    if (until === null) delete this.data.sleeps[id]; else this.data.sleeps[id] = until
+    this.save()
   }
   get(id: string): Account | undefined { return this.list().find(a => a.id === id) }
   get gridCap(): number { return this.data.gridCap }
@@ -61,6 +69,7 @@ export class AccountStore {
     if (!this.data.accounts.some(a => a.id === id)) return err('conta inexistente')
     this.data.accounts = this.data.accounts.filter(a => a.id !== id)
     delete this.data.creds[id]
+    delete this.data.sleeps[id]
     this.open.delete(id)
     this.save()
     return ok()

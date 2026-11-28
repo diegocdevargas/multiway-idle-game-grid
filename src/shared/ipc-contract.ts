@@ -7,7 +7,7 @@ export const CH = {
   clearCredentials: 'grid:clearCredentials', openView: 'grid:openView', closeView: 'grid:closeView',
   reloadView: 'grid:reloadView', setLayout: 'grid:setLayout', setFocus: 'grid:setFocus',
   setOverlayOpen: 'grid:setOverlayOpen', getServers: 'grid:getServers', getUsage: 'grid:getUsage',
-  setGridCap: 'grid:setGridCap', setEco: 'grid:setEco', getMetrics: 'grid:getMetrics', paneState: 'grid:paneState',
+  setGridCap: 'grid:setGridCap', setEco: 'grid:setEco', markSleeping: 'grid:markSleeping', wake: 'grid:wake', getMetrics: 'grid:getMetrics', paneState: 'grid:paneState',
 } as const
 
 export interface Usage {
@@ -40,6 +40,8 @@ export interface GridAPI {
   getUsage(): Promise<Usage>
   setGridCap(n: number): Promise<Result>
   setEco(id: string | 'all', on: boolean): Promise<Result>
+  markSleeping(id: string, hours: number): Promise<Result>
+  wake(id: string): Promise<Result>
   getMetrics(): Promise<MetricsSnapshot>
   onPaneState(cb: (id: string, s: PaneState) => void): () => void
 }

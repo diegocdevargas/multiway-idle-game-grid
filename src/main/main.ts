@@ -4,6 +4,7 @@ import type { PaneState } from '../shared/types'
 import { CH } from '../shared/ipc-contract'
 import { AccountStore } from './accountStore'
 import { registerIpc } from './ipc'
+import { startScheduler } from './scheduler'
 import { NoopOrchestrator } from './orchestrator'
 import { installSessionHardening } from './security'
 import { ServerRegistry } from './serverRegistry'
@@ -55,8 +56,14 @@ async function boot(): Promise<void> {
     getStatus: id => { const a = store.get(id); return a ? { open: a.open, state: paneStates.get(id) ?? 'closed' } : null },
     openView: id => views.open(id),
     closeView: id => views.close(id),
+    markSleeping: (id, hours) => views.markSleeping(id, hours),
+    wake: id => views.wake(id),
+    setEco: (id, on) => views.setEco(id, on),
     notify: (title, body) => { if (Notification.isSupported()) new Notification({ title, body }).show() },
   })
+
+  const stopScheduler = startScheduler(store)
+  win.on('closed', stopScheduler)
 
   win.once('ready-to-show', () => win.show())
   win.on('closed', () => views.closeAll())

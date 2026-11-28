@@ -15,6 +15,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .cap { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto }
 input, select { background: #12141a; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px }
 .cap input { width: 64px }
+input.hours { width: 56px; padding: 4px 6px }
 #grid { display: grid; gap: 6px; padding: 6px; min-width: 0; min-height: 0 }
 .cell { border: 1px dashed var(--line); border-radius: 6px; min-width: 0; min-height: 0; position: relative }
 .cell > span { position: absolute; top: 6px; left: 8px; color: var(--mut); font-size: 12px }
