@@ -1,10 +1,12 @@
-import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { app, dialog, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import { CH, type MetricsSnapshot, type Usage } from '../shared/ipc-contract'
 import { validateInjection } from './loginFill'
 import { collectMetrics, summarizeApp } from './metrics'
 import { err, ok, type Result } from '../shared/types'
 import { AccountStore } from './accountStore'
+import { buildExport, planImport } from './portable'
 import { canCreateAccount, clampGridCap } from './limits'
 import type { ServerRegistry } from './serverRegistry'
 import type { ViewManager } from './viewManager'
@@ -58,6 +60,25 @@ export function registerIpc(win: BrowserWindow, store: AccountStore, registry: S
   }, bad)
   handle(CH.getInjectionLevels, z.tuple([]), () => store.injectionLevels(), {} as Record<string, string>)
   handle(CH.setEco, z.tuple([z.union([id, z.literal('all')]), z.boolean()]), ([i, on]) => views.setEco(i, on), bad)
+  // O caminho do arquivo vem de um diálogo do sistema aberto aqui no main; o renderer nunca escolhe caminho.
+  handle(CH.exportData, z.tuple([]), async (): Promise<Result<string>> => {
+    const r = await dialog.showSaveDialog(win, { defaultPath: 'idle-grid-contas.json', filters: [{ name: 'JSON', extensions: ['json'] }] })
+    if (r.canceled || !r.filePath) return ok('')
+    writeFileSync(r.filePath, JSON.stringify(buildExport(store.list(), store.gridCap), null, 2))
+    return ok(r.filePath)
+  }, bad as Result<string>)
+  handle(CH.importData, z.tuple([]), async (): Promise<Result<{ added: number; skipped: string[] }>> => {
+    const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] })
+    const file = r.filePaths[0]
+    if (r.canceled || !file) return ok({ added: 0, skipped: [] })
+    let raw: unknown
+    try { raw = JSON.parse(readFileSync(file, 'utf8')) } catch { return err('não foi possível ler o arquivo') }
+    const plan = planImport(raw, id => registry.get(id), store.list())
+    if (!plan.ok) return plan
+    for (const a of plan.value.accounts) store.add(a.serverId, a.nickname)
+    if (plan.value.gridCap !== null) store.setGridCap(plan.value.gridCap)
+    return ok({ added: plan.value.accounts.length, skipped: plan.value.skipped })
+  }, bad as Result<{ added: number; skipped: string[] }>)
   handle(CH.getMetrics, z.tuple([]), () => {
     const procs = app.getAppMetrics()
     return { perAccount: collectMetrics(procs, views.pids()), app: summarizeApp(procs), eco: views.ecoIds() }

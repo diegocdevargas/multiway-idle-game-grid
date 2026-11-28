@@ -24,6 +24,8 @@ const api: GridAPI = {
   markSleeping: (id, hours) => ipcRenderer.invoke(CH.markSleeping, id, hours),
   wake: id => ipcRenderer.invoke(CH.wake, id),
   setEco: (id, on) => ipcRenderer.invoke(CH.setEco, id, on),
+  exportData: () => ipcRenderer.invoke(CH.exportData),
+  importData: () => ipcRenderer.invoke(CH.importData),
   getMetrics: () => ipcRenderer.invoke(CH.getMetrics),
   onPaneState: cb => {
     const h = (_e: unknown, id: string, s: PaneState) => cb(id, s)

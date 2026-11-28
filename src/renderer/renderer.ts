@@ -221,6 +221,13 @@ async function init(): Promise<void> {
   $('ccancel').onclick = () => { ;($('cpass') as HTMLInputElement).value = ''; credModal(null) }
   $('cclear').onclick = async () => { if (credFor) { await grid.clearCredentials(credFor.id); credModal(null); await refresh() } }
   $('add').onclick = () => modal(true)
+  $('exp').onclick = async () => { const r = await grid.exportData(); if (!r.ok) alertInline((r as { error: string }).error); else if (r.value) alertInline('Exportado em ' + r.value) }
+  $('imp').onclick = async () => {
+    const r = await grid.importData()
+    if (!r.ok) alertInline((r as { error: string }).error)
+    else alertInline('Importadas: ' + r.value.added + (r.value.skipped.length ? '. Recusadas: ' + r.value.skipped.join('; ') : ''))
+    await refresh()
+  }
   $('cancel').onclick = () => modal(false)
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return

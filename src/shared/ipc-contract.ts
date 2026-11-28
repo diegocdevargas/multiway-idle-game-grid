@@ -7,7 +7,7 @@ export const CH = {
   clearCredentials: 'grid:clearCredentials', openView: 'grid:openView', closeView: 'grid:closeView',
   reloadView: 'grid:reloadView', setLayout: 'grid:setLayout', setFocus: 'grid:setFocus',
   setOverlayOpen: 'grid:setOverlayOpen', getServers: 'grid:getServers', getUsage: 'grid:getUsage',
-  setGridCap: 'grid:setGridCap', setEco: 'grid:setEco', setInjectionLevel: 'grid:setInjectionLevel', getInjectionLevels: 'grid:getInjectionLevels', markSleeping: 'grid:markSleeping', wake: 'grid:wake', getMetrics: 'grid:getMetrics', paneState: 'grid:paneState',
+  setGridCap: 'grid:setGridCap', setEco: 'grid:setEco', setInjectionLevel: 'grid:setInjectionLevel', getInjectionLevels: 'grid:getInjectionLevels', markSleeping: 'grid:markSleeping', wake: 'grid:wake', getMetrics: 'grid:getMetrics', paneState: 'grid:paneState', exportData: 'grid:exportData', importData: 'grid:importData',
 } as const
 
 export interface Usage {
@@ -44,6 +44,8 @@ export interface GridAPI {
   getInjectionLevels(): Promise<Record<string, string>>
   markSleeping(id: string, hours: number): Promise<Result>
   wake(id: string): Promise<Result>
+  exportData(): Promise<Result<string>>
+  importData(): Promise<Result<{ added: number; skipped: string[] }>>
   getMetrics(): Promise<MetricsSnapshot>
   onPaneState(cb: (id: string, s: PaneState) => void): () => void
 }

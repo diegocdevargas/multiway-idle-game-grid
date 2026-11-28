@@ -12,11 +12,14 @@
     "smoke": "npm run build && node scripts/smoke.mjs",
     "bench": "npm run build && node scripts/bench.mjs",
     "fill-test": "node scripts/fill-test.mjs",
-    "start": "npm run build && electron ."
+    "start": "npm run build && electron .",
+    "dist": "npm run build && electron-builder",
+    "pack:dir": "npm run build && electron-builder --dir"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
     "playwright-core": "^1.65.1",
     "typescript": "^7.0.2",
@@ -28,5 +31,31 @@
   "allowScripts": {
     "electron@45.5.0": true,
     "esbuild@0.28.2": true
+  },
+  "build": {
+    "appId": "dev.idlegrid.app",
+    "productName": "idle-grid",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "servers/builtin",
+        "to": "servers/builtin"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
   }
 }

@@ -1,0 +1,44 @@
+# Testes e registros (passo a passo)
+
+## 1. Testes automáticos (rode antes de qualquer commit)
+
+| Comando | O que prova | Tempo |
+|---|---|---|
+| `npm run typecheck` | tipos | ~5 s |
+| `npm test` | 68 testes unitários (limites, manifestos, soneca, preenchimento, exportar/importar, log) | ~2 s |
+| `npm run smoke` | app real: limites, grid, modais, Eco, Soneca, watchdog, navegação externa bloqueada (36 checks) | ~1 min |
+| `npm run fill-test` | script de preenchimento contra páginas-fixture (13 checks) | ~10 s |
+| `npm run pack:dir` e depois `node scripts/packed-check.mjs` | o executável empacotado enxerga os 4 servidores e o nome `idle-grid` | ~2 min |
+
+O CI (`.github/workflows/ci.yml`) roda typecheck, testes e build. O smoke fica de fora porque depende de janela e foco.
+
+## 2. Registrar contas e logar (manual)
+
+1. `npm start`.
+2. **+ Adicionar conta**: escolha o servidor e dê um apelido. Limites: PIW 4, IO 4, BR 1, Sigma 2.
+3. Na linha da conta, **Login…**: digite usuário (ou e-mail) e senha e salve. Fica criptografado pelo sistema e nunca volta para a tela.
+4. Seção **Preencher login**: mude o servidor de `none` para `login`. Sem isso nada é preenchido. Sigma não aceita.
+5. **Abrir**: usuário e senha são preenchidos. **Você** resolve o Turnstile e clica em Entrar.
+
+Atenção: o PIW diz em `/rules` (seção 03): "Using any program, script or extension without staff permission is forbidden." O preenchimento é um script. Mantenha em `none` no PIW até a staff autorizar.
+
+## 3. Exportar e importar contas
+
+- **Exportar contas** grava um JSON com servidor e apelido de cada conta e o teto do grid. Não leva senha, sessão nem nível de injeção.
+- **Importar contas** cria contas novas, respeitando os limites de cada servidor. O que passar do limite é recusado e listado na tela. Contas importadas têm sessão nova: faça login de novo e salve as credenciais de novo.
+
+## 4. Onde ficam os registros (log)
+
+- Pasta: `%APPDATA%\idle-grid\logs\idle-grid.log` (rotaciona em 512 KB, guarda 3 arquivos).
+- Registra: início do app, avisos de manifesto, erros não tratados e mudanças de estado de cada conta (`loading`, `ready`, `crashed`, `failed`, `closed`).
+- Não registra senhas, scripts injetados nem conteúdo das páginas.
+
+## 5. Só você consegue verificar (precisa de conta real)
+
+- [ ] Login real com Turnstile: o botão Entrar aceita os valores preenchidos?
+- [ ] `/login` redireciona quando a sessão já está logada?
+- [ ] Alguma conta entra por Google? (não funciona no grid)
+- [ ] Eco com contas logadas: o jogo segue acumulando com a view escondida?
+- [ ] Soneca: a conta em Zzz/Descanso continua rendendo com a view fechada? (O botão Soneca não inicia o descanso no jogo; você inicia lá.)
+- [ ] Durações de soneca de PIW e Sigma (padrão 6 h, teto 48 h, não verificado).
+- [ ] Desempenho com 4 a 8 contas logadas (a medição feita foi só em telas de login).

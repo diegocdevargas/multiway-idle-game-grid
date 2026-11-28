@@ -5,6 +5,7 @@ import { CH } from '../shared/ipc-contract'
 import { AccountStore } from './accountStore'
 import { registerIpc } from './ipc'
 import { LoginFiller } from './loginFiller'
+import { Logger } from './logger'
 import { startScheduler } from './scheduler'
 import { NoopOrchestrator } from './orchestrator'
 import { installSessionHardening } from './security'
@@ -21,7 +22,11 @@ async function boot(): Promise<void> {
   const userData = app.getPath('userData')
   const builtinDir = join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'servers', 'builtin')
   const registry = new ServerRegistry(builtinDir, join(userData, 'servers'))
-  for (const w of registry.warnings) console.warn('[registry]', w)
+  const log = new Logger(join(userData, 'logs'))
+  log.info('iniciado v' + app.getVersion())
+  for (const w of registry.warnings) { console.warn('[registry]', w); log.warn('manifesto: ' + w) }
+  process.on('uncaughtException', e => log.error('uncaughtException: ' + (e instanceof Error ? e.message : String(e))))
+  process.on('unhandledRejection', e => log.error('unhandledRejection: ' + (e instanceof Error ? e.message : String(e))))
 
   const store = new AccountStore(userData, {
     isAvailable: () => safeStorage.isEncryptionAvailable(),
@@ -52,7 +57,7 @@ async function boot(): Promise<void> {
   // M1: só a abertura; nenhum bot. A ControlApi expõe apenas controle e usa as mesmas validações.
   const paneStates = new Map<string, PaneState>()
   const prev = views.onState
-  views.onState = (id, s) => { paneStates.set(id, s); prev(id, s) }
+  views.onState = (id, s) => { paneStates.set(id, s); log.info('conta ' + id + ' -> ' + s); prev(id, s) }
   new NoopOrchestrator().start({
     listAccounts: () => store.list(),
     getStatus: id => { const a = store.get(id); return a ? { open: a.open, state: paneStates.get(id) ?? 'closed' } : null },
