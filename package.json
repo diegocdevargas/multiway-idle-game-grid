@@ -11,6 +11,7 @@
     "test": "vitest run",
     "smoke": "npm run build && node scripts/smoke.mjs",
     "bench": "npm run build && node scripts/bench.mjs",
+    "fill-test": "node scripts/fill-test.mjs",
     "start": "npm run build && electron ."
   },
   "devDependencies": {

@@ -3,11 +3,16 @@
   "id": "idlebr",
   "name": "PokeIdle BR",
   "origins": ["https://poke.idlebr.com"],
-  "startUrl": "https://poke.idlebr.com/",
+  "startUrl": "https://poke.idlebr.com/login",
   "limits": { "maxAccounts": 1, "source": "https://poke.idlebr.com/terms", "verifiedAt": "2026-11-27" },
   "offline": { "kind": "sleep", "hoursFree": 6, "hoursVip": 12 },
   "injection": { "default": "none", "max": "readonly" },
-  "adapter": { "type": "generic" },
+  "adapter": { "type": "declarative" },
+  "login": {
+    "userSelector": "form:has(input[type=password][autocomplete=current-password]) input[autocomplete=username]",
+    "passSelector": "form:has(input[type=password][autocomplete=current-password]) input[type=password][autocomplete=current-password]",
+    "loginPath": "/login"
+  },
   "currencies": [],
   "shinyRate": null
 }

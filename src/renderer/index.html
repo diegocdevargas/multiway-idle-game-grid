@@ -16,6 +16,11 @@
     <p id="msg" class="error" role="alert"></p>
     <ul id="accounts"></ul>
     <button id="add" type="button">+ Adicionar conta</button>
+    <fieldset id="inj">
+      <legend>Preencher login</legend>
+      <p class="muted">Roda um script na página só para digitar usuário e senha. Nunca clica em Entrar nem toca no captcha. Algumas regras de jogo proíbem scripts: ative só se tiver permissão.</p>
+      <div id="injlist"></div>
+    </fieldset>
     <label class="cap">Teto do grid
       <input id="cap" type="number" min="1" max="8" value="8">
     </label>
@@ -32,6 +37,20 @@
       <div class="row">
         <button type="button" id="cancel">Cancelar</button>
         <button type="submit">Criar</button>
+      </div>
+    </form>
+  </div>
+  <div id="cmodal" hidden role="dialog" aria-modal="true" aria-labelledby="cmt">
+    <form id="cform">
+      <h2 id="cmt">Credenciais</h2>
+      <p id="cinfo" class="muted"></p>
+      <label>Usuário ou e-mail <input id="cuser" autocomplete="off" required maxlength="200"></label>
+      <label>Senha <input id="cpass" type="password" autocomplete="off" required maxlength="200"></label>
+      <p id="cerr" class="error" role="alert"></p>
+      <div class="row">
+        <button type="button" id="cclear">Apagar salvas</button>
+        <button type="button" id="ccancel">Cancelar</button>
+        <button type="submit">Salvar</button>
       </div>
     </form>
   </div>

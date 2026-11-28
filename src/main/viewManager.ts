@@ -2,6 +2,7 @@ import { BrowserWindow, Notification, powerSaveBlocker, WebContentsView } from '
 import { err, ok, type PaneState, type Rect, type Result } from '../shared/types'
 import { AccountStore } from './accountStore'
 import { canOpenView } from './limits'
+import type { LoginFiller } from './loginFiller'
 import { validateSleep } from './sleepTracker'
 import { lockToOrigins, hardenSession } from './security'
 import type { ServerRegistry } from './serverRegistry'
@@ -18,7 +19,7 @@ export class ViewManager {
   private blockerId: number | null = null
   onState: (id: string, s: PaneState) => void = () => {}
 
-  constructor(private win: BrowserWindow, private store: AccountStore, private registry: ServerRegistry) {}
+  constructor(private win: BrowserWindow, private store: AccountStore, private registry: ServerRegistry, private filler?: LoginFiller) {}
 
   open(id: string): Result {
     const acc = this.store.get(id)
@@ -109,6 +110,7 @@ export class ViewManager {
     const wc = view.webContents
     hardenSession(wc.session)
     lockToOrigins(wc, srv.origins)
+    this.filler?.attach(wc, id, srv)
     const pane: Pane = { view, failures: 0, intentionalClose: false }
     this.panes.set(id, pane)
 

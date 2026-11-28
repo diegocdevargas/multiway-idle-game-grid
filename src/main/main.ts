@@ -4,6 +4,7 @@ import type { PaneState } from '../shared/types'
 import { CH } from '../shared/ipc-contract'
 import { AccountStore } from './accountStore'
 import { registerIpc } from './ipc'
+import { LoginFiller } from './loginFiller'
 import { startScheduler } from './scheduler'
 import { NoopOrchestrator } from './orchestrator'
 import { installSessionHardening } from './security'
@@ -42,7 +43,8 @@ async function boot(): Promise<void> {
     return { action: 'deny' }
   })
 
-  const views = new ViewManager(win, store, registry)
+  const notify = (title: string, body: string) => { if (Notification.isSupported()) new Notification({ title, body }).show() }
+  const views = new ViewManager(win, store, registry, new LoginFiller(store, notify))
   views.onState = (id, s) => { if (!win.isDestroyed()) win.webContents.send(CH.paneState, id, s) }
   registerIpc(win, store, registry, views, async partition => {
     await session.fromPartition(partition).clearStorageData()

@@ -3,11 +3,16 @@
   "id": "idleworld",
   "name": "Poke Idle World",
   "origins": ["https://poke.idleworld.online"],
-  "startUrl": "https://poke.idleworld.online/",
+  "startUrl": "https://poke.idleworld.online/login",
   "limits": { "maxAccounts": 4, "source": "https://poke.idleworld.online/rules", "verifiedAt": "2026-11-27" },
   "offline": { "kind": "sleep", "hoursFree": null, "hoursVip": null },
   "injection": { "default": "none", "max": "assist" },
-  "adapter": { "type": "generic" },
+  "adapter": { "type": "declarative" },
+  "login": {
+    "userSelector": "form:has(input[type=password][autocomplete=current-password]) input[autocomplete=username]",
+    "passSelector": "form:has(input[type=password][autocomplete=current-password]) input[type=password][autocomplete=current-password]",
+    "loginPath": "/login"
+  },
   "currencies": ["gold", "diamante"],
   "shinyRate": null
 }

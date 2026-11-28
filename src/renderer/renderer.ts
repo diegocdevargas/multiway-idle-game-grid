@@ -53,6 +53,7 @@ function el(tag: string, props: Record<string, unknown> = {}, ...kids: (Node | s
 
 async function refresh(): Promise<void> {
   accounts = await grid.listAccounts()
+  for (const a of accounts) { if (await grid.hasCredentials(a.id)) hasCreds.add(a.id); else hasCreds.delete(a.id) }
   const usage = await grid.getUsage()
   $('usage').textContent = `Grid ${usage.grid.open}/${usage.grid.cap} · ` +
     Object.entries(usage.servers).filter(([, u]) => u.used > 0)
@@ -80,6 +81,7 @@ async function refresh(): Promise<void> {
         onclick: () => sleepClick(a),
       })] : []),
       el('button', { type: 'button', textContent: eco.has(a.id) ? 'Sair do Eco' : 'Eco', disabled: !a.open, onclick: () => act(grid.setEco(a.id, !eco.has(a.id))) }),
+      el('button', { type: 'button', textContent: hasCreds.has(a.id) ? 'Login ✓' : 'Login', title: 'Salvar usuário e senha (criptografados no Windows)', onclick: () => credModal(a) }),
       el('button', { type: 'button', textContent: 'Recarregar', disabled: !a.open, onclick: () => act(grid.reloadView(a.id)) }),
       el('button', { type: 'button', textContent: armedRemove === a.id ? 'Confirmar?' : 'Remover', onclick: () => remove(a) }),
     )
@@ -158,6 +160,36 @@ function sendLayout(): void {
   grid.setLayout(rects)
 }
 
+const hasCreds = new Set<string>()
+let credFor: Account | null = null
+
+function credModal(a: Account | null): void {
+  credFor = a
+  $('cmodal').hidden = a === null
+  grid.setOverlayOpen(a !== null) // views nativas ficam por cima do HTML
+  if (!a) return
+  $('cmt').textContent = `Credenciais: ${a.nickname}`
+  $('cinfo').textContent = hasCreds.has(a.id)
+    ? 'Já existem credenciais salvas. Salvar substitui; a senha atual nunca é exibida.'
+    : 'A senha fica criptografada (safeStorage) e nunca volta para esta tela.'
+  $('cerr').textContent = ''
+  ;($('cuser') as HTMLInputElement).value = ''; ($('cpass') as HTMLInputElement).value = ''
+  $('cuser').focus()
+}
+
+async function renderInjection(servers: { id: string; name: string; login?: unknown; injection: { max: string } }[]): Promise<void> {
+  const levels = await grid.getInjectionLevels()
+  const box = $('injlist'); box.replaceChildren()
+  for (const s of servers.filter(x => x.login && x.injection.max !== 'none')) {
+    const cb = el('input', { type: 'checkbox', id: 'inj-' + s.id, checked: (levels[s.id] ?? 'none') !== 'none' }) as HTMLInputElement
+    cb.onchange = async () => {
+      const r = await grid.setInjectionLevel(s.id, cb.checked ? 'login' : 'none')
+      if (!r.ok) { alertInline(r.error); cb.checked = !cb.checked }
+    }
+    box.append(el('label', {}, cb, s.name))
+  }
+}
+
 // modal: views nativas ficam por cima do HTML, então esconde-as enquanto aberto
 function modal(open: boolean): void {
   $('modal').hidden = !open
@@ -176,9 +208,25 @@ async function init(): Promise<void> {
   const syncNote = () => { $('note').hidden = servers.find(s => s.id === sel.value)?.builtin ?? true }
   sel.onchange = syncNote
   syncNote()
+  await renderInjection(servers)
+  ;($('cform') as HTMLFormElement).onsubmit = async e => {
+    e.preventDefault()
+    if (!credFor) return
+    const u = $('cuser') as HTMLInputElement, p = $('cpass') as HTMLInputElement
+    const r = await grid.setCredentials(credFor.id, u.value, p.value)
+    p.value = '' // a senha não fica no DOM depois de salvar
+    if (!r.ok) { $('cerr').textContent = r.error; return }
+    u.value = ''; credModal(null); await refresh()
+  }
+  $('ccancel').onclick = () => { ;($('cpass') as HTMLInputElement).value = ''; credModal(null) }
+  $('cclear').onclick = async () => { if (credFor) { await grid.clearCredentials(credFor.id); credModal(null); await refresh() } }
   $('add').onclick = () => modal(true)
   $('cancel').onclick = () => modal(false)
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modal').hidden) modal(false) })
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return
+    if (!$('modal').hidden) modal(false)
+    else if (!$('cmodal').hidden) { ;($('cpass') as HTMLInputElement).value = ''; credModal(null) }
+  })
   ;($('form') as HTMLFormElement).onsubmit = async e => {
     e.preventDefault()
     const r = await grid.addAccount(sel.value, ($('nick') as HTMLInputElement).value)

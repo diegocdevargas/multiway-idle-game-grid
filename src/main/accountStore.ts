@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { err, ok, type Account, type Result } from '../shared/types'
+import { err, ok, type Account, type InjectionLevel, type Result } from '../shared/types'
 
 /** Abstração do safeStorage (injetável para teste). */
 export interface SecretBox {
@@ -10,7 +10,7 @@ export interface SecretBox {
   decrypt(blob: Buffer): string
 }
 
-interface Persisted { accounts: Omit<Account, 'open' | 'sleepUntil'>[]; creds: Record<string, string>; gridCap: number; sleeps: Record<string, number> }
+interface Persisted { accounts: Omit<Account, 'open' | 'sleepUntil'>[]; creds: Record<string, string>; gridCap: number; sleeps: Record<string, number>; injection: Record<string, InjectionLevel> }
 
 export class AccountStore {
   private data: Persisted
@@ -21,8 +21,8 @@ export class AccountStore {
     mkdirSync(dir, { recursive: true })
     this.file = join(dir, 'accounts.json')
     this.data = existsSync(this.file)
-      ? { accounts: [], creds: {}, gridCap: 8, sleeps: {}, ...JSON.parse(readFileSync(this.file, 'utf8')) }
-      : { accounts: [], creds: {}, gridCap: 8, sleeps: {} }
+      ? { accounts: [], creds: {}, gridCap: 8, sleeps: {}, injection: {}, ...JSON.parse(readFileSync(this.file, 'utf8')) }
+      : { accounts: [], creds: {}, gridCap: 8, sleeps: {}, injection: {} }
   }
 
   private save(): void {
@@ -37,6 +37,10 @@ export class AccountStore {
       return { ...a, open: this.open.has(a.id), ...(sleepUntil ? { sleepUntil } : {}) }
     })
   }
+  /** Padrão 'none': preencher login é opt-in por servidor (as regras de alguns jogos proíbem script). */
+  injectionLevel(serverId: string): InjectionLevel { return this.data.injection[serverId] ?? 'none' }
+  injectionLevels(): Record<string, InjectionLevel> { return { ...this.data.injection } }
+  setInjectionLevel(serverId: string, level: InjectionLevel): void { this.data.injection[serverId] = level; this.save() }
   sleeps(): Record<string, number> { return { ...this.data.sleeps } }
   setSleep(id: string, until: number | null): void {
     if (until === null) delete this.data.sleeps[id]; else this.data.sleeps[id] = until

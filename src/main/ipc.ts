@@ -1,6 +1,7 @@
 import { app, ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import { CH, type MetricsSnapshot, type Usage } from '../shared/ipc-contract'
+import { validateInjection } from './loginFill'
 import { collectMetrics, summarizeApp } from './metrics'
 import { err, ok, type Result } from '../shared/types'
 import { AccountStore } from './accountStore'
@@ -49,6 +50,13 @@ export function registerIpc(win: BrowserWindow, store: AccountStore, registry: S
   handle(CH.reloadView, z.tuple([id, z.boolean().optional()]), ([i, hard]) => views.reload(i, hard ?? false), bad)
   handle(CH.markSleeping, z.tuple([id, z.number().finite()]), ([i, h]) => views.markSleeping(i, h), bad)
   handle(CH.wake, z.tuple([id]), ([i]) => views.wake(i), bad)
+  handle(CH.setInjectionLevel, z.tuple([z.string().max(40), z.string().max(20)]), ([serverId, level]) => {
+    const v = validateInjection(registry.get(serverId), level)
+    if (!v.ok) return v
+    store.setInjectionLevel(serverId, v.value)
+    return ok()
+  }, bad)
+  handle(CH.getInjectionLevels, z.tuple([]), () => store.injectionLevels(), {} as Record<string, string>)
   handle(CH.setEco, z.tuple([z.union([id, z.literal('all')]), z.boolean()]), ([i, on]) => views.setEco(i, on), bad)
   handle(CH.getMetrics, z.tuple([]), () => {
     const procs = app.getAppMetrics()

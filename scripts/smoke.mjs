@@ -50,6 +50,19 @@ check('abrir o modal pela UI esconde a view', (await children())[0].vis === fals
 await page.keyboard.press('Escape'); await sleep(300)
 check('Escape fecha o modal e mostra a view', (await children())[0].vis === true)
 
+// modal de credenciais pela UI: mesma regra de sobreposição
+await page.locator('li', { hasText: 'PIW1' }).getByRole('button', { name: /^Login/ }).click(); await sleep(300)
+check('modal de credenciais esconde a view', (await children())[0].vis === false)
+check('campo de senha é do tipo password', (await page.getAttribute('#cpass', 'type')) === 'password')
+await page.keyboard.press('Escape'); await sleep(300)
+check('Escape fecha o modal de credenciais e mostra a view', (await children())[0].vis === true)
+
+// nível de injeção (preencher login) é opt-in e respeita o teto do manifesto
+check('Sigma não aceita preencher login', !(await call(`grid.setInjectionLevel('sigma', 'login')`)).ok)
+check('PIW aceita preencher login', (await call(`grid.setInjectionLevel('idleworld', 'login')`)).ok)
+check('nível aparece em getInjectionLevels', (await call(`grid.getInjectionLevels()`)).idleworld === 'login')
+await call(`grid.setInjectionLevel('idleworld', 'none')`)
+
 // erro de limite continua visível depois do refresh
 await page.locator('li', { hasText: 'BR1' }).getByRole('button', { name: 'Abrir' }).click()
 await sleep(600)

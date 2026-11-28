@@ -37,6 +37,12 @@ export const manifestSchema = z.object({
   }).optional(),
   injection: z.object({ default: level, max: level }),
   adapter: z.object({ type: z.enum(['generic', 'declarative']), file: z.string().optional() }).default({ type: 'generic' }),
+  // Nível 1 (declarativo): só strings de seletor CSS, executadas por um script fixo do app. Nunca código do manifesto.
+  login: z.object({
+    userSelector: z.string().min(1).max(200),
+    passSelector: z.string().min(1).max(200),
+    loginPath: z.string().regex(/^\/[A-Za-z0-9/_-]*$/).max(60).optional(), // caminho da tela de login, se for distinto
+  }).optional(),
   currencies: z.array(z.string()).default([]),
   rmt: z.object({ allowed: z.boolean().nullable(), note: z.string().optional() }).optional(),
   shinyRate: z.number().nullable().optional(),
