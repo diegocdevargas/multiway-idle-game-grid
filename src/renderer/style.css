@@ -54,3 +54,11 @@ body.fs #dash { left: 0 }
 #injlist { display: grid; gap: 8px }
 #injlist label { display: grid; gap: 4px; min-width: 0 }
 #injlist select { width: 100%; min-width: 0 }
+.grip { cursor: grab; color: var(--mut); padding: 0 4px; user-select: none }
+.grip:active { cursor: grabbing }
+li.dragging { opacity: .5 }
+li.drop-before { box-shadow: 0 -3px 0 0 var(--acc) }
+li.drop-after { box-shadow: 0 3px 0 0 var(--acc) }
+button.icon { padding: 0 6px; margin-left: 6px; background: transparent; border-color: transparent; color: var(--mut) }
+button.icon:hover { color: var(--fg) }
+input.rename { width: 9em }

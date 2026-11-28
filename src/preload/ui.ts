@@ -6,6 +6,7 @@ const api: GridAPI = {
   listAccounts: () => ipcRenderer.invoke(CH.listAccounts),
   addAccount: (serverId, nickname) => ipcRenderer.invoke(CH.addAccount, serverId, nickname),
   removeAccount: (id, wipe) => ipcRenderer.invoke(CH.removeAccount, id, wipe),
+  reorderAccounts: ids => ipcRenderer.invoke(CH.reorderAccounts, ids),
   renameAccount: (id, n) => ipcRenderer.invoke(CH.renameAccount, id, n),
   setCredentials: (id, u, p) => ipcRenderer.invoke(CH.setCredentials, id, u, p),
   hasCredentials: id => ipcRenderer.invoke(CH.hasCredentials, id),

@@ -87,3 +87,10 @@ Conclusões: o Eco não reduz RAM (mesma ordem de grandeza ligado ou desligado);
 ## 11. Teto do grid ilimitado
 
 O campo **Teto do grid** aceita `0` = ilimitado (e até 1000). O limite por servidor continua valendo (PIW 4, IO 4, BR 1, Sigma 2), então na prática o máximo é o total de contas cadastradas. Cada conta aberta custa de 150 a 500 MB de RAM: com muitas abertas, use o Eco.
+
+## 12. Reordenar e renomear contas
+
+- **Reordenar:** arraste a alça **⠿** de um cartão e solte acima ou abaixo de outro (a linha azul mostra onde vai cair). A ordem é salva e também define a ordem das contas no grid.
+- **Renomear:** botão **✎** ao lado do nome; Enter salva, Esc cancela.
+- **Desempenho:** reordenar só muda a ordem dos cartões e as posições das views; nenhuma view de jogo é recriada nem recarregada (verificado no teste). Soltar no mesmo lugar não faz IPC nem escreve em disco; eventos que chegam durante o arrastar são reaplicados uma vez só no fim.
+- Teste: `npm run dnd-test` (10 checks).

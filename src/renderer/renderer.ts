@@ -2,6 +2,7 @@ import type { GridAPI } from '../shared/ipc-contract'
 import type { Account, PaneState, Rect } from '../shared/types'
 import { accountStatus, totals } from '../shared/dashboard'
 import { styleOf, type ServerStyle } from '../shared/serverStyle'
+import { moveId } from '../shared/reorder'
 
 declare const grid: GridAPI
 
@@ -63,7 +64,14 @@ function el(tag: string, props: Record<string, unknown> = {}, ...kids: (Node | s
   return n
 }
 
+// Arrastar e renomear mexem no DOM da lista; refresh() reconstrói a lista, então espera terminar.
+let dragId: string | null = null
+let renaming: string | null = null
+let pendingRefresh = false // eventos que chegaram durante arrastar/renomear: reaplicados uma vez só, no fim
+
 async function refresh(): Promise<void> {
+  if (dragId || renaming) { pendingRefresh = true; return }
+  pendingRefresh = false
   accounts = await grid.listAccounts()
   for (const a of accounts) { if (await grid.hasCredentials(a.id)) hasCreds.add(a.id); else hasCreds.delete(a.id) }
   const usage = await grid.getUsage()
@@ -72,6 +80,41 @@ async function refresh(): Promise<void> {
       .map(([id, u]) => `${serverNames.get(id) ?? id} ${u.used}/${u.max}`).join(' · ')
   ;($('cap') as HTMLInputElement).value = String(usage.grid.cap)
 
+  renderList()
+}
+
+// Alça de arrastar: só ela é arrastável (os campos e botões do cartão continuam normais).
+function grip(a: Account): HTMLElement {
+  const g = el('span', { className: 'grip', textContent: '⠿', draggable: true, title: 'Arraste para reordenar', ariaLabel: 'Arrastar ' + a.nickname })
+  g.ondragstart = e => {
+    dragId = a.id
+    e.dataTransfer?.setData('text/plain', a.id)
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
+    const li = g.closest('li'); if (li) { e.dataTransfer?.setDragImage(li, 12, 12); li.classList.add('dragging') }
+  }
+  g.ondragend = () => { dragId = null; document.querySelectorAll('.drop-before,.drop-after,.dragging').forEach(n => n.classList.remove('drop-before', 'drop-after', 'dragging')); if (pendingRefresh) void refresh() }
+  return g
+}
+
+// Nome do cartão; em modo de edição vira um campo (Enter salva, Esc cancela).
+function nameOrEditor(a: Account): HTMLElement {
+  if (renaming !== a.id) return el('span', { className: 'nick', textContent: a.nickname })
+  const input = el('input', { value: a.nickname, maxLength: 40, ariaLabel: 'Novo nome', className: 'rename' }) as HTMLInputElement
+  let done = false
+  const finish = async (save: boolean) => {
+    if (done) return; done = true
+    const v = input.value.trim()
+    renaming = null
+    if (save && v && v !== a.nickname) { const r = await grid.renameAccount(a.id, v); if (!r.ok) alertInline((r as { error: string }).error) }
+    await refresh()
+  }
+  input.onkeydown = e => { if (e.key === 'Enter') void finish(true); else if (e.key === 'Escape') { e.stopPropagation(); void finish(false) } }
+  input.onblur = () => void finish(true)
+  setTimeout(() => { input.focus(); input.select() }, 0)
+  return input
+}
+
+function renderList(): void {
   const list = $('accounts'); list.replaceChildren()
   for (const a of accounts) {
     const st = states.get(a.id)
@@ -99,11 +142,31 @@ async function refresh(): Promise<void> {
       el('button', { type: 'button', textContent: armedRemove === a.id ? 'Confirmar?' : 'Remover', onclick: () => remove(a) }),
     )
     const li = el('li', {},
-      el('span', { className: 'name' }, badge(a.serverId), ' ' + a.nickname),
+      el('span', { className: 'name' }, grip(a), badge(a.serverId), ' ', nameOrEditor(a), el('button', { type: 'button', className: 'icon', textContent: '✎', title: 'Renomear', ariaLabel: 'Renomear ' + a.nickname, onclick: () => { renaming = a.id; renderList() } })),
       el('span', { className: 'muted', textContent: `${serverNames.get(a.serverId) ?? a.serverId}${st ? ' · ' + st : ''}` }),
       ...(a.sleepUntil ? [el('span', { className: 'muted', id: 'sl-' + a.id, textContent: `Soneca: ${remaining(a.sleepUntil)}` })] : []),
       el('span', { className: 'muted', id: 'm-' + a.id, textContent: metricText(a.id) }),
       btns)
+    li.ondragover = e => {
+      if (!dragId || dragId === a.id) return
+      e.preventDefault()
+      const r = li.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2
+      if (li.classList.contains('drop-after') !== after) li.classList.toggle('drop-after', after) // dragover dispara dezenas de vezes por segundo: só mexe no DOM se mudou
+      if (li.classList.contains('drop-before') === after) li.classList.toggle('drop-before', !after)
+    }
+    li.ondragleave = () => li.classList.remove('drop-before', 'drop-after')
+    li.ondrop = async e => {
+      e.preventDefault()
+      if (!dragId || dragId === a.id) return
+      const after = li.classList.contains('drop-after')
+      const current = accounts.map(x => x.id)
+      const order = moveId(current, dragId, a.id, after)
+      dragId = null
+      if (order.every((x, i) => x === current[i])) { if (pendingRefresh) await refresh(); return } // soltou no mesmo lugar: sem IPC, sem disco
+      const r = await grid.reorderAccounts(order)
+      if (!r.ok) alertInline((r as { error: string }).error)
+      await refresh()
+    }
     li.style.borderLeft = '4px solid ' + styleFor(a.serverId).color
     list.append(li)
   }

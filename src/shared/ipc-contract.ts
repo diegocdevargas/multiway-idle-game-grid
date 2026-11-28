@@ -7,7 +7,7 @@ export const CH = {
   clearCredentials: 'grid:clearCredentials', openView: 'grid:openView', closeView: 'grid:closeView',
   reloadView: 'grid:reloadView', setLayout: 'grid:setLayout', setFocus: 'grid:setFocus',
   setOverlayOpen: 'grid:setOverlayOpen', getServers: 'grid:getServers', getUsage: 'grid:getUsage',
-  setGridCap: 'grid:setGridCap', setEco: 'grid:setEco', setInjectionLevel: 'grid:setInjectionLevel', getInjectionLevels: 'grid:getInjectionLevels', markSleeping: 'grid:markSleeping', wake: 'grid:wake', getMetrics: 'grid:getMetrics', paneState: 'grid:paneState', fullscreen: 'grid:fullscreen', zoomToggle: 'grid:zoomToggle', exportData: 'grid:exportData', importData: 'grid:importData',
+  setGridCap: 'grid:setGridCap', setEco: 'grid:setEco', setInjectionLevel: 'grid:setInjectionLevel', getInjectionLevels: 'grid:getInjectionLevels', markSleeping: 'grid:markSleeping', wake: 'grid:wake', getMetrics: 'grid:getMetrics', paneState: 'grid:paneState', reorderAccounts: 'grid:reorderAccounts', fullscreen: 'grid:fullscreen', zoomToggle: 'grid:zoomToggle', exportData: 'grid:exportData', importData: 'grid:importData',
 } as const
 
 export interface Usage {
@@ -27,6 +27,8 @@ export interface GridAPI {
   addAccount(serverId: string, nickname: string): Promise<Result<Account>>
   removeAccount(id: string, wipeSession: boolean): Promise<Result>
   renameAccount(id: string, nickname: string): Promise<Result>
+  /** Nova ordem das contas (permutação exata dos ids). Também define a ordem no grid. */
+  reorderAccounts(ids: string[]): Promise<Result>
   setCredentials(id: string, user: string, pass: string): Promise<Result>
   hasCredentials(id: string): Promise<boolean>
   clearCredentials(id: string): Promise<Result>

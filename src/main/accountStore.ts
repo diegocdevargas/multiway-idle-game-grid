@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { isPermutation } from '../shared/reorder'
 import { err, ok, type Account, type InjectionLevel, type Result } from '../shared/types'
 
 /** Abstração do safeStorage (injetável para teste). */
@@ -10,7 +11,7 @@ export interface SecretBox {
   decrypt(blob: Buffer): string
 }
 
-interface Persisted { accounts: Omit<Account, 'open' | 'sleepUntil'>[]; creds: Record<string, string>; gridCap: number; sleeps: Record<string, number>; injection: Record<string, InjectionLevel> }
+interface Persisted { accounts: Omit<Account, 'open' | 'sleepUntil'>[]; creds: Record<string, string>; gridCap: number; sleeps: Record<string, number>; injection: Record<string, InjectionLevel>; order: string[] }
 
 export class AccountStore {
   private data: Persisted
@@ -21,8 +22,8 @@ export class AccountStore {
     mkdirSync(dir, { recursive: true })
     this.file = join(dir, 'accounts.json')
     this.data = existsSync(this.file)
-      ? { accounts: [], creds: {}, gridCap: 8, sleeps: {}, injection: {}, ...JSON.parse(readFileSync(this.file, 'utf8')) }
-      : { accounts: [], creds: {}, gridCap: 8, sleeps: {}, injection: {} }
+      ? { accounts: [], creds: {}, gridCap: 8, sleeps: {}, injection: {}, order: [], ...JSON.parse(readFileSync(this.file, 'utf8')) }
+      : { accounts: [], creds: {}, gridCap: 8, sleeps: {}, injection: {}, order: [] }
   }
 
   private save(): void {
@@ -31,8 +32,21 @@ export class AccountStore {
     renameSync(tmp, this.file)
   }
 
+  /** Ordem escolhida pelo usuário (arrastar e soltar); contas fora da ordem vão para o fim, na ordem de criação. */
+  private ordered(): Persisted['accounts'] {
+    const pos = (id: string) => { const i = this.data.order.indexOf(id); return i < 0 ? Number.MAX_SAFE_INTEGER : i }
+    return [...this.data.accounts].sort((x, y) => pos(x.id) - pos(y.id))
+  }
+
+  reorder(ids: string[]): Result {
+    if (!isPermutation(ids, this.data.accounts.map(a => a.id))) return err('ordem inválida')
+    this.data.order = [...ids]
+    this.save()
+    return ok()
+  }
+
   list(): Account[] {
-    return this.data.accounts.map(a => {
+    return this.ordered().map(a => {
       const sleepUntil = this.data.sleeps[a.id]
       return { ...a, open: this.open.has(a.id), ...(sleepUntil ? { sleepUntil } : {}) }
     })
@@ -72,6 +86,7 @@ export class AccountStore {
   remove(id: string): Result {
     if (!this.data.accounts.some(a => a.id === id)) return err('conta inexistente')
     this.data.accounts = this.data.accounts.filter(a => a.id !== id)
+    this.data.order = this.data.order.filter(x => x !== id)
     delete this.data.creds[id]
     delete this.data.sleeps[id]
     this.open.delete(id)
