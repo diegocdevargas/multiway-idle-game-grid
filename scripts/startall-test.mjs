@@ -39,7 +39,12 @@ const vis = async () => (await kids()).filter(v => v.vis).length
 const waitVis = async n => { for (let i = 0; i < 20 && (await vis()) !== n; i++) await sleep(250); return vis() }
 check('"Diminuir todas" habilitado com conta ampliada', await page.locator('#shrinkall').isEnabled())
 await page.locator('#shrinkall').click()
-check('"Diminuir todas" volta ao grid (5 visíveis)', (await waitVis(5)) === 5, String(await vis()))
+check('"Diminuir todas" volta ao grid (4 visíveis + a que estava em Eco)', (await waitVis(4)) === 4, String(await vis()))
+await sleep(1200)
+const ecoIds = async () => page.evaluate('grid.getMetrics().then(m => m.eco)')
+check('conta que estava em Eco antes de ampliar volta para o Eco', JSON.stringify(await ecoIds()) === JSON.stringify([ids[0]]), JSON.stringify(await ecoIds()))
+await page.evaluate(`grid.setEco(${JSON.stringify(ids[0])}, false)`); await sleep(500)
+check('tirar do Eco devolve a 5ª view', (await waitVis(5)) === 5, String(await vis()))
 check('"Diminuir todas" desabilitado sem ampliação', await page.locator('#shrinkall').isDisabled())
 const dbl = () => app.evaluate(({ BrowserWindow }) => {
   const v = BrowserWindow.getAllWindows()[0].contentView.children.find(c => c.getVisible())
@@ -55,8 +60,8 @@ check('ampliada tem o ícone de diminuir', (await page.locator('.cell .zoom-icon
 await page.locator('.cell .zoom-icon').first().click()
 check('ícone diminuir volta ao grid (5 visíveis)', (await waitVis(5)) === 5, String(await vis()))
 await sleep(1500)
-const ecoAfter = await page.evaluate('grid.getMetrics().then(m => m.eco.length)')
-check('Eco temporário da transição é desfeito (nenhuma em Eco)', ecoAfter === 0, String(ecoAfter))
+const ecoAfter = (await ecoIds()).length
+check('conta fora do Eco ao ampliar volta fora do Eco (nenhuma em Eco)', ecoAfter === 0, String(ecoAfter))
 await page.locator('.cell .zoom-icon').first().click(); await waitVis(1)
 await page.keyboard.press('Escape')
 check('Esc reduz (5 visíveis)', (await waitVis(5)) === 5, String(await vis()))

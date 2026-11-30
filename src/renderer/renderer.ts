@@ -288,29 +288,35 @@ async function remove(a: Account): Promise<void> {
 // Ampliar: só a conta ampliada ganha célula (ocupa o grid todo); as outras ficam sem retângulo, então o main
 // as esconde (setVisible(false)) mas elas SEGUEM rodando. É só layout: nenhuma view é recriada.
 let zoomId: string | null = null
+let zoomWasEco = false // a conta ampliada estava em Eco antes de ampliar: volta para o Eco ao diminuir
 async function setZoom(id: string | null): Promise<void> {
+  const prev = zoomId
+  const prevWasEco = zoomWasEco
   zoomId = id
   // Conta em Eco está com a view escondida: ampliada ficaria uma área vazia. Sai do Eco ao ampliar.
-  if (id) { await grid.setEco(id, false); eco.delete(id) } // idempotente; o estado local pode estar até 2 s defasado (atalho da bandeja)
+  if (id) {
+    if (id !== prev) { await pollMetrics(); zoomWasEco = eco.has(id) } // o Eco local pode estar até 2 s defasado
+    await grid.setEco(id, false); eco.delete(id) // idempotente; o estado local pode estar até 2 s defasado (atalho da bandeja)
+  }
+  if (prev && prev !== id && prevWasEco) { await grid.setEco(prev, true); eco.add(prev) } // trocou de conta ampliada
   void refresh()
 }
 
-// Diminuir: o retorno ao grid mostra todas as views de uma vez (pico na GPU). Antes, põe em Eco quem ainda não
-// está (a view some e para de pintar), troca o layout e devolve as contas ao estado anterior, uma a uma.
+// Diminuir: só a conta ampliada fica em Eco durante a troca de layout (a view some e não pinta no meio da
+// transição). Depois volta ao estado de antes de ampliar: fora do Eco, ou em Eco se já estava.
 let shrinking = false
 const pause = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
 async function shrink(): Promise<void> {
-  if (shrinking || !zoomId) return
+  const id = zoomId
+  if (shrinking || !id) return
   shrinking = true
   try {
-    accounts = await grid.listAccounts()
-    await pollMetrics() // atualiza o conjunto Eco local (pode estar 2 s defasado)
-    const added = accounts.filter(a => a.open && !eco.has(a.id)).map(a => a.id)
-    await Promise.all(added.map(id => grid.setEco(id, true)))
-    for (const id of added) eco.add(id)
+    const stayEco = zoomWasEco || eco.has(id) // já estava em Eco antes de ampliar (ou entrou nele ampliada)
+    await grid.setEco(id, true); eco.add(id)
     await setZoom(null)
-    await pause(300) // deixa o layout do grid assentar com tudo escondido
-    for (const id of added) { await grid.setEco(id, false); eco.delete(id); await pause(80) }
+    await pause(300) // deixa o layout do grid assentar com a conta escondida
+    if (!stayEco) { await grid.setEco(id, false); eco.delete(id) }
+    zoomWasEco = false
     await refresh()
   } finally { shrinking = false }
 }
