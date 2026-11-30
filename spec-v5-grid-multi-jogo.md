@@ -151,7 +151,7 @@ PRELOAD (jogo, opcional)  só quando a política ≥ 'readonly'; manda dados pro
 **Soneca.** Quando a conta entra em soneca, o app registra o início e **destrói a view** (libera RAM). Avisa antes de acabar. "Acordar" = recriar a view, e só quando o usuário pede ou a soneca acabou. Watchdog e auto-login ignoram conta em soneca.
 
 **Watchdog (substitui o "heartbeat").** Eventos em vez de polling sempre que possível:
-- `render-process-gone`, `unresponsive`, `did-fail-load` → recria a view (com backoff: 10 s, 30 s, 2 min; para depois de 3 falhas seguidas e alerta).
+- `render-process-gone` e `did-fail-load` → recria a view; `unresponsive` só recria se durar 45 s sem um `responsive` (carência, para não matar jogo pesado que trava por instantes) (com backoff: 10 s, 30 s, 2 min; para depois de 3 falhas seguidas e alerta).
 - URL caiu na tela de login fora de soneca → auto-login (se política ≥ `login`).
 - "Sem progresso": só existe se o adaptador lê dados. Sem leitura (Sigma), não há como saber.
 - Checagem periódica de 30 s só pro que não tem evento. O "15 s agressivo" do IO não ajuda: ele não impede a aba de dormir, quem impede é o `backgroundThrottling: false`.

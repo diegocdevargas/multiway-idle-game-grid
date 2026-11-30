@@ -8,7 +8,7 @@ import type { NetworkTap } from './networkTap'
 import { validateSleep } from './sleepTracker'
 import { lockToOrigins, hardenSession } from './security'
 import type { ServerRegistry } from './serverRegistry'
-import { isRealLoadFailure, nextDelay } from './watchdog'
+import { createHangGuard, isRealLoadFailure, nextDelay } from './watchdog'
 
 interface Pane { view: WebContentsView; failures: number; timer?: NodeJS.Timeout; intentionalClose: boolean }
 
@@ -127,7 +127,11 @@ export class ViewManager {
       if (isRealLoadFailure(code, isMainFrame)) this.recover(id, 'failed')
     })
     wc.on('render-process-gone', () => this.recover(id, 'crashed'))
-    wc.on('unresponsive', () => this.recover(id, 'crashed'))
+    // Travada passageira não derruba a conta: só recria se seguir sem responder após a carência (spec 4.x, watchdog).
+    const hang = createHangGuard(() => this.recover(id, 'crashed'))
+    wc.on('unresponsive', hang.unresponsive)
+    wc.on('responsive', hang.responsive)
+    wc.once('destroyed', hang.dispose)
 
     this.win.contentView.addChildView(view)
     if (this.eco.has(id)) wc.setAudioMuted(true)

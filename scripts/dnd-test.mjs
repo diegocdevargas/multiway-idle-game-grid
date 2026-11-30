@@ -22,6 +22,8 @@ await sleep(2500)
 await page.waitForFunction(() => document.querySelectorAll('#accounts li').length === 3); await sleep(500)
 
 const kids = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.map(c => ({ id: c.webContents.id, url: c.webContents.getURL(), loading: c.webContents.isLoading() })))
+// Espera todas as views terminarem de carregar (até 25 s): sem isso o teste mede o carregamento inicial, não o arrastar.
+for (let i = 0; i < 50 && (await kids()).some(k => k.loading); i++) await sleep(500)
 const before = await kids()
 check('ordem inicial = criação', (await names(page)).join() === 'Um,Dois,Tres', (await names(page)).join())
 

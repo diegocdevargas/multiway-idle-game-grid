@@ -11,3 +11,16 @@ export function nextDelay(consecutiveFailures: number): number | null {
 export function isRealLoadFailure(errorCode: number, isMainFrame: boolean): boolean {
   return isMainFrame && errorCode !== -3
 }
+
+/** Aba ocupada não é aba morta: `unresponsive` só vira recriação se durar HANG_GRACE_MS sem um `responsive`. */
+export const HANG_GRACE_MS = 45_000
+
+export function createHangGuard(onHang: () => void, ms = HANG_GRACE_MS) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const clear = () => { if (timer) { clearTimeout(timer); timer = undefined } }
+  return {
+    unresponsive(): void { timer ??= setTimeout(() => { timer = undefined; onHang() }, ms) }, // repetido não empilha
+    responsive: clear,
+    dispose: clear,
+  }
+}

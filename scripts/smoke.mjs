@@ -109,6 +109,14 @@ await sleep(13000)
 kids = await children()
 check('watchdog recria a view após crash', kids.length === 1 && !kids[0].crashed)
 
+// unresponsive passageiro NÃO recria a view (carência de 45 s; o timeout em si é coberto por test/hangGuard.test.ts)
+const wcId = () => mainEval(`BrowserWindow.getAllWindows()[0].contentView.children[0].webContents.id`)
+const idBefore = await wcId()
+await mainEval(`BrowserWindow.getAllWindows()[0].contentView.children[0].webContents.emit('unresponsive')`)
+await sleep(3000)
+check('unresponsive passageiro não recria a view', (await wcId()) === idBefore && (await children()).length === 1)
+await mainEval(`BrowserWindow.getAllWindows()[0].contentView.children[0].webContents.emit('responsive')`)
+
 // fechar libera a view
 await call(`grid.closeView(${JSON.stringify(piw.value.id)})`); await sleep(300)
 check('fechar remove a view', (await children()).length === 0)
