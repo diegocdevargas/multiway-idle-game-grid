@@ -22,9 +22,11 @@ export class LoginFiller {
     let run = 0
     let alerted = false
     let wasLoggedIn = false
+    let busy = false // rajada em andamento
 
-    const start = () => {
+    const start = (maxTries = MAX_TRIES) => {
       const mine = ++run
+      busy = true
       let tries = 0
       let sawLogin = false
 
@@ -55,24 +57,33 @@ export class LoginFiller {
             try {
               await wc.executeJavaScriptInIsolatedWorld(WORLD_ID, [{ code: buildFillScript(userSel, passSel, creds.user, creds.pass) }])
             } catch { /* tenta de novo */ }
+            if (mine === run) busy = false
             return // preencheu uma vez nesta carga
           }
         }
-        if (++tries < MAX_TRIES) setTimeout(() => void tick(), POLL_MS)
-        else if (!sawLogin) { alerted = false; wasLoggedIn = true } // dentro do jogo: o próximo retorno ao login avisa
+        if (++tries < maxTries) setTimeout(() => void tick(), POLL_MS)
+        else {
+          if (mine === run) busy = false
+          if (!sawLogin) { alerted = false; wasLoggedIn = true } // dentro do jogo: o próximo retorno ao login avisa
+        }
       }
       void tick()
     }
 
-    wc.on('did-finish-load', start)
-    wc.on('did-navigate-in-page', start)
+    wc.on('did-finish-load', () => start())
+    // SPA navega muito: ignora se já há rajada em andamento (ela já vai sondar o novo estado)
+    wc.on('did-navigate-in-page', () => { if (!busy) start() })
 
     // Sem evento (ex.: IO derruba a sessão re-renderizando o formulário na mesma URL): checagem de 30 s,
     // só com o nível >= login, porque roda um script de leitura na página.
-    const periodic = setInterval(() => {
-      if (wc.isDestroyed()) { clearInterval(periodic); return }
-      if (atLeast(this.store.injectionLevel(srv.id), 'login')) start()
-    }, 30_000)
-    wc.once('destroyed', () => clearInterval(periodic))
+    // Um único probe (sem rajada) e fase aleatória por view, para as views não sondarem todas juntas.
+    let periodic: ReturnType<typeof setInterval> | undefined
+    const phase = setTimeout(() => {
+      periodic = setInterval(() => {
+        if (wc.isDestroyed()) { clearInterval(periodic); return }
+        if (!busy && atLeast(this.store.injectionLevel(srv.id), 'login')) start(1)
+      }, 30_000)
+    }, Math.random() * 30_000)
+    wc.once('destroyed', () => { clearTimeout(phase); if (periodic) clearInterval(periodic) })
   }
 }

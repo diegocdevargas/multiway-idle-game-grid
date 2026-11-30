@@ -68,3 +68,6 @@ input.rename { width: 9em }
 #dash .ghead { margin: 0 0 8px; padding-bottom: 4px; font-size: 14px }
 
 #accounts li .mail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+
+.cell > .bar .zoom-icon { margin-left: auto; flex: none; width: 20px; height: 20px; padding: 0; line-height: 1; border: 0; background: transparent; color: var(--mut); cursor: pointer; font-size: 14px }
+.cell > .bar .zoom-icon:hover { color: var(--fg) }

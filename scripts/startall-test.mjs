@@ -1,4 +1,4 @@
-// "Iniciar todos", duplo clique para ampliar e Eco ao ampliar (precisa de `npm run build`). Uso: node scripts/startall-test.mjs
+// "Iniciar todos", ícone/"Diminuir todas" e Eco ao ampliar (precisa de `npm run build`). Uso: node scripts/startall-test.mjs
 import { _electron as electron } from 'playwright-core'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -34,7 +34,13 @@ for (; t < 20 && k.filter(v => v.vis).length !== 1; t++) { await sleep(250); k =
 console.log('latencia ate ampliar:', t * 250, 'ms')
 check('ampliar conta em Eco: view visível e grande', k.filter(v => v.vis).length === 1 && k.find(v => v.vis).b.width > 600, JSON.stringify(k.filter(v => v.vis).map(v => v.b)))
 
-// Duplo clique dentro da view reduz (estava ampliada) e outro duplo clique amplia de novo (entrada sintética do Electron)
+// "Diminuir todas" volta ao grid; o ícone na faixa de título amplia; duplo clique na view NÃO amplia mais
+const vis = async () => (await kids()).filter(v => v.vis).length
+const waitVis = async n => { for (let i = 0; i < 20 && (await vis()) !== n; i++) await sleep(250); return vis() }
+check('"Diminuir todas" habilitado com conta ampliada', await page.locator('#shrinkall').isEnabled())
+await page.locator('#shrinkall').click()
+check('"Diminuir todas" volta ao grid (5 visíveis)', (await waitVis(5)) === 5, String(await vis()))
+check('"Diminuir todas" desabilitado sem ampliação', await page.locator('#shrinkall').isDisabled())
 const dbl = () => app.evaluate(({ BrowserWindow }) => {
   const v = BrowserWindow.getAllWindows()[0].contentView.children.find(c => c.getVisible())
   const pt = { x: 50, y: 50, button: 'left' }
@@ -42,8 +48,11 @@ const dbl = () => app.evaluate(({ BrowserWindow }) => {
   v.webContents.sendInputEvent({ type: 'mouseDown', clickCount: 2, ...pt }); v.webContents.sendInputEvent({ type: 'mouseUp', clickCount: 2, ...pt })
 })
 await dbl(); await sleep(1500)
-check('duplo clique na conta ampliada volta ao grid (5 visíveis)', (await kids()).filter(v => v.vis).length === 5, String((await kids()).filter(v => v.vis).length))
-await dbl(); await sleep(1500)
-check('duplo clique em uma conta amplia (1 visível)', (await kids()).filter(v => v.vis).length === 1, String((await kids()).filter(v => v.vis).length))
+check('duplo clique na conta não amplia mais (5 visíveis)', (await vis()) === 5, String(await vis()))
+await page.locator('.cell .zoom-icon').first().click()
+check('ícone na faixa amplia a conta (1 visível)', (await waitVis(1)) === 1, String(await vis()))
+check('ícone some com conta ampliada', (await page.locator('.cell .zoom-icon').count()) === 0)
+await page.keyboard.press('Escape')
+check('Esc reduz (5 visíveis)', (await waitVis(5)) === 5, String(await vis()))
 await app.close()
 process.exit(results.every(Boolean) ? 0 : 1)

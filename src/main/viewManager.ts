@@ -1,5 +1,4 @@
 import { BrowserWindow, Notification, powerSaveBlocker, WebContentsView } from 'electron'
-import { CH } from '../shared/ipc-contract'
 import { err, ok, type PaneState, type Rect, type Result } from '../shared/types'
 import { AccountStore } from './accountStore'
 import { canOpenView } from './limits'
@@ -117,11 +116,6 @@ export class ViewManager {
     const pane: Pane = { view, failures: 0, intentionalClose: false }
     this.panes.set(id, pane)
 
-    // Duplo clique (botão esquerdo) na conta amplia/restaura; o clique segue para o jogo normalmente.
-    wc.on('before-mouse-event', (_e, m) => {
-      if (m.type === 'mouseUp' && m.button === 'left' && m.clickCount === 2 && !this.win.webContents.isDestroyed())
-        this.win.webContents.send(CH.zoomToggle, id)
-    })
     wc.on('did-finish-load', () => { pane.failures = 0; this.onState(id, 'ready') })
     wc.on('did-fail-load', (_e, code, _d, _u, isMainFrame) => {
       if (isRealLoadFailure(code, isMainFrame)) this.recover(id, 'failed')

@@ -301,6 +301,7 @@ let emptyCell: HTMLElement | null = null
 
 function renderCells(): void {
   if (zoomId && !accounts.some(a => a.id === zoomId && a.open)) zoomId = null
+  ;($('shrinkall') as HTMLButtonElement).disabled = !zoomId
   const open = accounts.filter(a => a.open && (!zoomId || a.id === zoomId))
   const g = $('grid')
   const keep = new Set(open.map(a => a.id))
@@ -318,14 +319,16 @@ function renderCells(): void {
   g.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`
   g.style.gridTemplateRows = `repeat(${nrows}, minmax(0, 1fr))`
   open.forEach((a, i) => {
-    const sig = JSON.stringify([a.nickname, eco.has(a.id), a.serverId, loginUsers[a.id] ?? null])
+    const sig = JSON.stringify([a.nickname, eco.has(a.id), a.serverId, loginUsers[a.id] ?? null, !!zoomId])
     let c = cells.get(a.id)
     if (!c) { c = { cell: el('div', { className: 'cell', id: 'cell-' + a.id }), sig: '' }; cells.set(a.id, c) }
     if (c.sig !== sig) {
       // Faixa de título acima da view: apelido + e-mail da conta (a view começa abaixo dela, ver flushLayout)
       const mail = loginUsers[a.id]
       c.cell.replaceChildren(el('span', { className: 'bar' }, el('b', { textContent: eco.has(a.id) ? `${a.nickname} · Eco` : a.nickname }),
-        ...(mail ? [el('span', { className: 'mail', textContent: mail, title: mail })] : [])))
+        ...(mail ? [el('span', { className: 'mail', textContent: mail, title: mail })] : []),
+        // Ícone no canto superior direito para ampliar (só com o grid normal; ampliada sai com Esc ou "Diminuir todas")
+        ...(zoomId ? [] : [el('button', { type: 'button', className: 'zoom-icon', textContent: '⤢', title: 'Ampliar esta conta', ariaLabel: 'Ampliar ' + a.nickname, onclick: () => void setZoom(a.id) })])))
       c.cell.style.borderColor = styleFor(a.serverId).color // moldura colorida em volta da view do jogo
       c.sig = sig
     }
@@ -553,6 +556,7 @@ async function init(): Promise<void> {
   grid.onFullscreen(on => document.body.classList.toggle('fs', on))
   grid.onZoomToggle(focused => setZoom(zoomId ? null : focused))
   $('dashbtn').onclick = () => setDash(!dashOpen)
+  $('shrinkall').onclick = () => void setZoom(null)
   $('startall').onclick = async () => {
     const now = Date.now()
     accounts = await grid.listAccounts() // lista atual, não a do último desenho
