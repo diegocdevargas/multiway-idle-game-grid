@@ -31,6 +31,7 @@ function remaining(until: number): string {
 let usageByServer: Record<string, { used: number; max: number }> = {}
 let srvFilter = '' // filtro da lista lateral por servidor ('' = todos)
 let eco = new Set<string>()
+let shrinking = false // diminuindo: o Eco temporário não aparece na UI e o poll não sobrescreve o estado local
 let perAccount: Record<string, { memMB: number; cpu: number }> = {}
 
 const metricText = (id: string) => {
@@ -41,7 +42,7 @@ const metricText = (id: string) => {
 async function pollMetrics(): Promise<void> {
   const snap = await grid.getMetrics()
   perAccount = snap.perAccount
-  eco = new Set(snap.eco)
+  if (!shrinking) eco = new Set(snap.eco)
   for (const a of accounts) {
     const n = document.getElementById('sl-' + a.id)
     if (n && a.sleepUntil) n.textContent = `Soneca: ${remaining(a.sleepUntil)}`
@@ -304,7 +305,6 @@ async function setZoom(id: string | null): Promise<void> {
 
 // Diminuir: só a conta ampliada fica em Eco durante a troca de layout (a view some e não pinta no meio da
 // transição). Depois volta ao estado de antes de ampliar: fora do Eco, ou em Eco se já estava.
-let shrinking = false
 const pause = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
 async function shrink(): Promise<void> {
   const id = zoomId
@@ -312,10 +312,11 @@ async function shrink(): Promise<void> {
   shrinking = true
   try {
     const stayEco = zoomWasEco || eco.has(id) // já estava em Eco antes de ampliar (ou entrou nele ampliada)
-    await grid.setEco(id, true); eco.add(id)
+    await grid.setEco(id, true) // só no main: o rótulo "Eco" não pisca na faixa da conta
     await setZoom(null)
     await pause(300) // deixa o layout do grid assentar com a conta escondida
-    if (!stayEco) { await grid.setEco(id, false); eco.delete(id) }
+    if (stayEco) eco.add(id)
+    else await grid.setEco(id, false)
     zoomWasEco = false
     await refresh()
   } finally { shrinking = false }
