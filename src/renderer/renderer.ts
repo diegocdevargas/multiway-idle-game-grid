@@ -355,27 +355,61 @@ let modalOpen = false
 let credOpen = false
 const syncOverlay = () => grid.setOverlayOpen(dashOpen || modalOpen || credOpen)
 
+// Dashboard incremental: esqueleto criado uma vez; cartões por id, com texto atualizado só se mudou.
+// (Com dezenas de contas e vários jogos, recriar tudo a cada 2 s custava DOM e piscava.)
+interface DashCard { el: HTMLElement; name: HTMLElement; srv: HTMLElement; st: HTMLElement; met: HTMLElement; sig: string }
+const dashCards = new Map<string, DashCard>()
+let dashSkel: { tot: HTMLElement[]; app: HTMLElement; cards: HTMLElement; empty: HTMLElement } | null = null
+
+function dashSkeleton() {
+  if (dashSkel) return dashSkel
+  const tot = [0, 1, 2, 3].map(() => el('span'))
+  const app = el('p', { className: 'muted' })
+  const cards = el('div', { className: 'cards' })
+  const empty = el('p', { className: 'muted', textContent: 'Nenhuma conta ainda.' })
+  $('dash').replaceChildren(
+    el('div', { className: 'tot' }, ...tot), app, cards, empty,
+    el('p', { className: 'muted', textContent: 'Ouro/h, shiny e depósito aparecem aqui quando houver adaptador do jogo (precisa do arquivo fixtures gravado com "ler respostas de rede" ligado).' }))
+  return (dashSkel = { tot, app, cards, empty })
+}
+
+function dashCard(a: Account): DashCard {
+  let c = dashCards.get(a.id)
+  if (!c) {
+    const name = el('strong'), srv = el('span', { className: 'muted' }), st = el('span', { className: 'st' }), met = el('span', { className: 'muted' })
+    c = { el: el('div', { className: 'card' }, name, srv, st, met), name, srv, st, met, sig: '' }
+    dashCards.set(a.id, c)
+  }
+  return c
+}
+
 function renderDash(): void {
   if (!dashOpen) return
   const now = Date.now()
+  const k = dashSkeleton()
   const t = totals(accounts, states, now)
-  const app = $('total').textContent
-  const cards = accounts.map(a => {
+  setText(k.tot[0]!, t.total + ' contas'); setText(k.tot[1]!, t.open + ' abertas')
+  setText(k.tot[2]!, t.sleeping + ' em soneca'); setText(k.tot[3]!, t.down + ' com problema')
+  setText(k.app, $('total').textContent || '')
+  k.empty.hidden = accounts.length > 0
+  const live = new Set(accounts.map(a => a.id))
+  for (const [id, c] of dashCards) if (!live.has(id)) { c.el.remove(); dashCards.delete(id) }
+  accounts.forEach((a, i) => {
+    const c = dashCard(a)
     const s = accountStatus(a, states.get(a.id), eco.has(a.id), now)
-    const card = el('div', { className: 'card ' + s.tone },
-      el('strong', {}, badge(a.serverId), ' ' + a.nickname),
-      el('span', { className: 'muted', textContent: serverNames.get(a.serverId) ?? a.serverId }),
-      el('span', { className: 'st', textContent: s.icon + ' ' + s.label + (a.sleepUntil ? ': ' + remaining(a.sleepUntil) : '') }),
-      el('span', { className: 'muted', textContent: metricText(a.id) }))
-    card.style.borderTop = '3px solid ' + styleFor(a.serverId).color
-    return card
+    // nome/servidor/tom só mudam raramente: assinatura; status e métricas mudam o tempo todo: texto direto (setText ignora igual)
+    const sig = [a.nickname, a.serverId, s.tone].join('|')
+    if (c.sig !== sig) {
+      c.name.replaceChildren(badge(a.serverId), ' ' + a.nickname)
+      setText(c.srv, serverNames.get(a.serverId) ?? a.serverId)
+      c.el.className = 'card ' + s.tone
+      c.el.style.borderTop = '3px solid ' + styleFor(a.serverId).color
+      c.sig = sig
+    }
+    setText(c.st, s.icon + ' ' + s.label + (a.sleepUntil ? ': ' + remaining(a.sleepUntil) : ''))
+    setText(c.met, metricText(a.id))
+    if (k.cards.children[i] !== c.el) k.cards.insertBefore(c.el, k.cards.children[i] ?? null)
   })
-  $('dash').replaceChildren(
-    el('div', { className: 'tot' }, el('span', { textContent: t.total + ' contas' }), el('span', { textContent: t.open + ' abertas' }),
-      el('span', { textContent: t.sleeping + ' em soneca' }), el('span', { textContent: t.down + ' com problema' })),
-    el('p', { className: 'muted', textContent: app || '' }),
-    accounts.length ? el('div', { className: 'cards' }, ...cards) : el('p', { className: 'muted', textContent: 'Nenhuma conta ainda.' }),
-    el('p', { className: 'muted', textContent: 'Ouro/h, shiny e depósito aparecem aqui quando houver adaptador do jogo (precisa do arquivo fixtures gravado com "ler respostas de rede" ligado).' }))
 }
 function setDash(open: boolean): void {
   dashOpen = open

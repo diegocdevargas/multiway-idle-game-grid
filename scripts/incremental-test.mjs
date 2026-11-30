@@ -85,5 +85,21 @@ check('(d) remover conta aberta tira a célula e mostra o vazio', await page.eva
 check('(d) nenhum <li> duplicado', new Set(await domIds()).size === (await domIds()).length && (await domIds()).length === 4, (await domIds()).join())
 void F
 
+// (e) Dashboard incremental
+await page.click('#dashbtn'); await sleep(500)
+const cardIds = () => page.evaluate(`[...document.querySelectorAll('#dash .card')].map(c => c.textContent.slice(0, 40))`)
+const n0 = (await cardIds()).length
+check('(e) dashboard mostra um cartão por conta', n0 === (await domIds()).length, String(n0))
+await page.evaluate(`document.querySelector('#dash .card').__mark = 'x'; document.querySelector('#dash .tot').__mark = 'y'`)
+await forceRefresh(); await sleep(2600) // um refresh + um pollMetrics
+check('(e) cartões e cabeçalho sobrevivem ao refresh e ao poll', await page.evaluate(`document.querySelector('#dash .card').__mark === 'x' && document.querySelector('#dash .tot').__mark === 'y'`))
+const newId = await add('pokeidleio', 'Nova'); await forceRefresh(); await sleep(600)
+check('(e) conta nova ganha cartão e o primeiro é o mesmo nó', (await cardIds()).length === n0 + 1 && await page.evaluate(`document.querySelector('#dash .card').__mark === 'x'`))
+await page.evaluate(`grid.renameAccount(${JSON.stringify(newId)}, 'Renomeada')`); await forceRefresh(); await sleep(600)
+check('(e) renomear atualiza o texto do cartão', (await cardIds()).some(t => t.includes('Renomeada')))
+await page.evaluate(`grid.removeAccount(${JSON.stringify(newId)}, true)`); await forceRefresh(); await sleep(600)
+check('(e) remover tira só aquele cartão', (await cardIds()).length === n0 && !(await cardIds()).some(t => t.includes('Renomeada')))
+await page.click('#dashbtn')
+
 await app.close()
 process.exit(results.every(Boolean) ? 0 : 1)
