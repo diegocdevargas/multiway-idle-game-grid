@@ -16,6 +16,7 @@
     "dnd-test": "npm run build && node scripts/dnd-test.mjs",
     "zoom-test": "npm run build && node scripts/zoom-test.mjs",
     "startall-test": "npm run build && node scripts/startall-test.mjs",
+    "incremental-test": "npm run build && node scripts/incremental-test.mjs",
     "start": "npm run build && electron .",
     "dist": "npm run build && electron-builder",
     "pack:dir": "npm run build && electron-builder --dir"

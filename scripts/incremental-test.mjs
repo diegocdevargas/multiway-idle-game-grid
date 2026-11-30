@@ -1,0 +1,89 @@
+// Lista de contas e células do grid atualizadas de forma incremental (precisa de `npm run build`). Uso: node scripts/incremental-test.mjs
+import { _electron as electron } from 'playwright-core'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const results = []
+const check = (name, pass, extra = '') => { results.push(pass); console.log(`${pass ? 'OK  ' : 'FAIL'} ${name} ${extra}`) }
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+const app = await electron.launch({ args: ['.', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'idle-grid-incr-'))}`] })
+const page = await app.firstWindow()
+await page.waitForSelector('#accounts', { state: 'attached' })
+
+// grid.* chamado do teste não dispara refresh no renderer; o onchange do teto chama refresh() sem mover o foco
+const forceRefresh = () => page.evaluate(`document.getElementById('cap').dispatchEvent(new Event('change'))`)
+const domIds = () => page.evaluate(`[...document.querySelectorAll('#accounts li')].map(li => li.dataset.id)`)
+const row = id => page.locator(`#accounts li[data-id="${id}"]`)
+const add = async (s, n) => { const r = await page.evaluate(`grid.addAccount('${s}', '${n}')`); if (!r.ok) throw new Error(r.error); return r.value.id }
+const marksOf = ids => page.evaluate(ids => ids.map(id => {
+  const li = document.querySelector(`#accounts li[data-id="${id}"]`)
+  return { li: li?._probe === id, btns: li?.querySelector('.btns')?._probe === id }
+}), ids)
+
+// idleworld tem modo soneca (offline.kind === 'sleep') e aceita 4 contas
+const [A, B, C, D] = [await add('idleworld', 'Alfa'), await add('idleworld', 'Beta'), await add('idleworld', 'Gama'), await add('idleworld', 'Delta')]
+const E = await add('pokeidleio', 'Eco1')
+await forceRefresh()
+await page.waitForFunction(() => document.querySelectorAll('#accounts li').length === 5)
+const ids = [A, B, C, D, E]
+
+// (a) marca em <li> e em nó interno sobrevive a refresh
+await page.evaluate(ids => ids.forEach(id => { const li = document.querySelector(`#accounts li[data-id="${id}"]`); li._probe = id; li.querySelector('.btns')._probe = id }), ids)
+const F = await add('pokeidleio', 'Fox')
+await forceRefresh()
+await page.waitForFunction(() => document.querySelectorAll('#accounts li').length === 6) // prova que a lista foi redesenhada
+let m = await marksOf(ids)
+check('(a) refresh reutiliza <li> e conteúdo (marcas sobrevivem)', m.every(x => x.li && x.btns), JSON.stringify(m))
+
+// negativo: só a conta cuja assinatura mudou (Remover armado) tem o conteúdo refeito
+await row(B).getByRole('button', { name: 'Remover' }).click(); await sleep(300)
+m = await marksOf(ids)
+check('(a) assinatura mudou: só aquele cartão é refeito, o <li> fica', m[1].li && !m[1].btns && m.filter((_, i) => i !== 1).every(x => x.li && x.btns), JSON.stringify(m))
+await sleep(3300) // desarma o Remover
+
+// (b) campo de horas de soneca mantém foco e valor durante refresh e pollMetrics
+await row(A).locator('input.hours').fill('9')
+await forceRefresh(); await sleep(1500); await forceRefresh(); await sleep(1500) // > 2,5 s: passa ao menos um pollMetrics
+const focus = await page.evaluate(`(() => { const f = document.activeElement; return { hours: f?.classList.contains('hours'), id: f?.closest('li')?.dataset.id, value: f?.value } })()`)
+check('(b) foco e valor do campo de horas sobrevivem', focus.hours && focus.id === A && focus.value === '9', JSON.stringify(focus))
+await page.evaluate(`document.activeElement.blur()`)
+
+// closure: o clique busca a conta atual por id (nome mudou no backend)
+await page.evaluate(`grid.renameAccount(${JSON.stringify(D)}, 'Delta2')`); await forceRefresh(); await sleep(400)
+await row(D).getByRole('button', { name: /^Login/ }).click(); await sleep(200)
+check('Login usa a conta atual (nome novo no modal)', (await page.textContent('#cmt')) === 'Credenciais: Delta2', await page.textContent('#cmt'))
+await page.keyboard.press('Escape'); await sleep(200)
+
+// (c) reordenar no backend: ordem do DOM = ordem do backend, sem recriar nós
+const rev = (await page.evaluate('grid.listAccounts()')).map(a => a.id).reverse()
+const r = await page.evaluate(`grid.reorderAccounts(${JSON.stringify(rev)})`)
+await forceRefresh(); await sleep(500)
+const back = (await page.evaluate('grid.listAccounts()')).map(a => a.id)
+check('(c) reorder ok e ordem do DOM = backend', r.ok && (await domIds()).join() === back.join() && back.join() === rev.join(), (await domIds()).join())
+m = await marksOf(ids)
+check('(c) reordenar reaproveita os <li>', m.every(x => x.li), JSON.stringify(m))
+
+// células do grid: reutilizadas entre refreshes e removidas quando a conta some
+await row(E).getByRole('button', { name: 'Abrir' }).click()
+await page.waitForSelector(`[id="cell-${E}"]`)
+await page.evaluate(`document.getElementById('cell-' + ${JSON.stringify(E)})._probe = 1`)
+await forceRefresh(); await sleep(500)
+check('célula do grid reutilizada no refresh', await page.evaluate(`document.getElementById('cell-' + ${JSON.stringify(E)})?._probe === 1`))
+
+// (d) remover pela UI (dois cliques) tira só o nó daquela conta
+const before = await domIds()
+await row(C).getByRole('button', { name: 'Remover' }).click(); await sleep(300)
+await row(C).getByRole('button', { name: 'Confirmar?' }).click(); await sleep(800)
+const afterIds = await domIds()
+m = await marksOf([A, B, D, E])
+check('(d) remover tira só o <li> da conta', afterIds.length === before.length - 1 && !afterIds.includes(C) && afterIds.join() === before.filter(x => x !== C).join(), afterIds.join())
+check('(d) os outros <li> seguem os mesmos', m.every(x => x.li), JSON.stringify(m))
+await row(E).getByRole('button', { name: 'Remover' }).click(); await sleep(300)
+await row(E).getByRole('button', { name: 'Confirmar?' }).click(); await sleep(800)
+check('(d) remover conta aberta tira a célula e mostra o vazio', await page.evaluate(`!document.getElementById('cell-' + ${JSON.stringify(E)}) && document.querySelectorAll('#grid > *').length === 1 && !!document.querySelector('#grid .empty')`))
+check('(d) nenhum <li> duplicado', new Set(await domIds()).size === (await domIds()).length && (await domIds()).length === 4, (await domIds()).join())
+void F
+
+await app.close()
+process.exit(results.every(Boolean) ? 0 : 1)

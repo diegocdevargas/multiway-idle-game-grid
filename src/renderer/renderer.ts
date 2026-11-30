@@ -64,7 +64,7 @@ function el(tag: string, props: Record<string, unknown> = {}, ...kids: (Node | s
   return n
 }
 
-// Arrastar e renomear mexem no DOM da lista; refresh() reconstrói a lista, então espera terminar.
+// Arrastar e renomear mexem no DOM da lista; refresh() refaz cartões da lista, então espera terminar.
 let dragId: string | null = null
 let renaming: string | null = null
 let pendingRefresh = false // eventos que chegaram durante arrastar/renomear: reaplicados uma vez só, no fim
@@ -127,62 +127,109 @@ function nameOrEditor(a: Account): HTMLElement {
   return input
 }
 
-function renderList(): void {
-  const list = $('accounts'); list.replaceChildren()
-  for (const a of accounts) {
-    const st = states.get(a.id)
-    const canSleep = sleepDefaults.has(a.serverId) && !a.sleepUntil
-    const hoursInput = canSleep ? el('input', {
-      type: 'number', min: '1', max: '48', step: '1', className: 'hours', ariaLabel: 'Horas de soneca',
-      value: String(sleepHours.get(a.id) ?? sleepDefaults.get(a.serverId)),
-      oninput: (ev: Event) => sleepHours.set(a.id, Number((ev.target as HTMLInputElement).value)),
-    }) : null
-    const btns = el('div', { className: 'btns' },
-      a.sleepUntil
-        ? el('button', { type: 'button', textContent: 'Acordar', title: 'Abre a conta e cancela a soneca', onclick: () => act(grid.wake(a.id)) })
-        : a.open
-          ? el('button', { type: 'button', textContent: 'Fechar', onclick: () => act(grid.closeView(a.id)) })
-          : el('button', { type: 'button', textContent: 'Abrir', onclick: () => act(grid.openView(a.id)) }),
-      ...(hoursInput ? [hoursInput, el('button', {
-        type: 'button', textContent: armedSleep === a.id ? 'Zzz ativo no jogo? Confirmar' : 'Soneca',
-        title: 'Ative o Zzz/Descanso DENTRO do jogo antes. O app só fecha a view (libera RAM) e marca o fim; não inicia a soneca no jogo.',
-        onclick: () => sleepClick(a),
-      })] : []),
-      el('button', { type: 'button', textContent: eco.has(a.id) ? 'Sair do Eco' : 'Eco', disabled: !a.open, onclick: () => act(grid.setEco(a.id, !eco.has(a.id))) }),
-      el('button', { type: 'button', textContent: hasCreds.has(a.id) ? 'Login ✓' : 'Login', title: 'Salvar usuário e senha (criptografados no Windows)', onclick: () => credModal(a) }),
-      el('button', { type: 'button', textContent: zoomId === a.id ? 'Reduzir' : 'Ampliar', disabled: !a.open, title: 'Ocupa o grid inteiro com esta conta (Esc volta)', onclick: () => setZoom(zoomId === a.id ? null : a.id) }),
-      el('button', { type: 'button', textContent: 'Recarregar', disabled: !a.open, onclick: () => act(grid.reloadView(a.id)) }),
-      el('button', { type: 'button', textContent: armedRemove === a.id ? 'Confirmar?' : 'Remover', onclick: () => remove(a) }),
-    )
-    const li = el('li', {},
-      el('span', { className: 'name' }, grip(a), badge(a.serverId), ' ', nameOrEditor(a), el('button', { type: 'button', className: 'icon', textContent: '✎', title: 'Renomear', ariaLabel: 'Renomear ' + a.nickname, onclick: () => { renaming = a.id; renderList() } })),
-      el('span', { className: 'muted', textContent: `${serverNames.get(a.serverId) ?? a.serverId}${st ? ' · ' + st : ''}` }),
-      ...(a.sleepUntil ? [el('span', { className: 'muted', id: 'sl-' + a.id, textContent: `Soneca: ${remaining(a.sleepUntil)}` })] : []),
-      el('span', { className: 'muted', id: 'm-' + a.id, textContent: metricText(a.id) }),
-      btns)
-    li.ondragover = e => {
-      if (!dragId || dragId === a.id) return
-      e.preventDefault()
-      const r = li.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2
-      if (li.classList.contains('drop-after') !== after) li.classList.toggle('drop-after', after) // dragover dispara dezenas de vezes por segundo: só mexe no DOM se mudou
-      if (li.classList.contains('drop-before') === after) li.classList.toggle('drop-before', !after)
-    }
-    li.ondragleave = () => li.classList.remove('drop-before', 'drop-after')
-    li.ondrop = async e => {
-      e.preventDefault()
-      if (!dragId || dragId === a.id) return
-      const after = li.classList.contains('drop-after')
-      const current = accounts.map(x => x.id)
-      const order = moveId(current, dragId, a.id, after)
-      dragId = null
-      if (order.every((x, i) => x === current[i])) { if (pendingRefresh) await refresh(); return } // soltou no mesmo lugar: sem IPC, sem disco
-      const r = await grid.reorderAccounts(order)
-      if (!r.ok) alertInline((r as { error: string }).error)
-      await refresh()
-    }
-    li.style.borderLeft = '4px solid ' + styleFor(a.serverId).color
-    list.append(li)
+// Lista incremental: um <li> por conta, reutilizado entre refreshes. O conteúdo só é refeito quando a
+// assinatura da conta muda; assim campos digitados (horas de soneca) mantêm foco e valor.
+const rows = new Map<string, { li: HTMLElement; sig: string }>()
+const accountById = (id: string): Account | undefined => accounts.find(x => x.id === id)
+
+function rowSig(a: Account, canSleep: boolean): string {
+  return JSON.stringify([a.nickname, a.open, a.sleepUntil ?? null, eco.has(a.id), hasCreds.has(a.id), zoomId === a.id,
+    armedSleep === a.id, armedRemove === a.id, renaming === a.id, states.get(a.id) ?? null, canSleep, a.serverId])
+}
+
+// Conteúdo do cartão. Os cliques buscam a conta ATUAL por id (o nó pode ter sido desenhado com dados antigos).
+function rowContent(a: Account, canSleep: boolean): HTMLElement[] {
+  const id = a.id
+  const st = states.get(id)
+  const withCur = (fn: (c: Account) => unknown) => () => { const c = accountById(id); if (c) void fn(c) }
+  const hoursInput = canSleep ? el('input', {
+    type: 'number', min: '1', max: '48', step: '1', className: 'hours', ariaLabel: 'Horas de soneca',
+    value: String(sleepHours.get(id) ?? sleepDefaults.get(a.serverId)),
+    oninput: (ev: Event) => sleepHours.set(id, Number((ev.target as HTMLInputElement).value)),
+  }) : null
+  const btns = el('div', { className: 'btns' },
+    a.sleepUntil
+      ? el('button', { type: 'button', textContent: 'Acordar', title: 'Abre a conta e cancela a soneca', onclick: () => act(grid.wake(id)) })
+      : a.open
+        ? el('button', { type: 'button', textContent: 'Fechar', onclick: () => act(grid.closeView(id)) })
+        : el('button', { type: 'button', textContent: 'Abrir', onclick: () => act(grid.openView(id)) }),
+    ...(hoursInput ? [hoursInput, el('button', {
+      type: 'button', textContent: armedSleep === id ? 'Zzz ativo no jogo? Confirmar' : 'Soneca',
+      title: 'Ative o Zzz/Descanso DENTRO do jogo antes. O app só fecha a view (libera RAM) e marca o fim; não inicia a soneca no jogo.',
+      onclick: withCur(sleepClick),
+    })] : []),
+    el('button', { type: 'button', textContent: eco.has(id) ? 'Sair do Eco' : 'Eco', disabled: !a.open, onclick: () => act(grid.setEco(id, !eco.has(id))) }),
+    el('button', { type: 'button', textContent: hasCreds.has(id) ? 'Login ✓' : 'Login', title: 'Salvar usuário e senha (criptografados no Windows)', onclick: withCur(credModal) }),
+    el('button', { type: 'button', textContent: zoomId === id ? 'Reduzir' : 'Ampliar', disabled: !a.open, title: 'Ocupa o grid inteiro com esta conta (Esc volta)', onclick: () => setZoom(zoomId === id ? null : id) }),
+    el('button', { type: 'button', textContent: 'Recarregar', disabled: !a.open, onclick: () => act(grid.reloadView(id)) }),
+    el('button', { type: 'button', textContent: armedRemove === id ? 'Confirmar?' : 'Remover', onclick: withCur(remove) }),
+  )
+  return [
+    el('span', { className: 'name' }, grip(a), badge(a.serverId), ' ', nameOrEditor(a), el('button', { type: 'button', className: 'icon', textContent: '✎', title: 'Renomear', ariaLabel: 'Renomear ' + a.nickname, onclick: () => { renaming = id; renderList() } })),
+    el('span', { className: 'muted', textContent: `${serverNames.get(a.serverId) ?? a.serverId}${st ? ' · ' + st : ''}` }),
+    ...(a.sleepUntil ? [el('span', { className: 'muted', id: 'sl-' + id, textContent: `Soneca: ${remaining(a.sleepUntil)}` })] : []),
+    el('span', { className: 'muted', id: 'm-' + id, textContent: metricText(id) }),
+    btns,
+  ]
+}
+
+// <li> novo: os handlers de arrastar só usam o id (estável) e a lista global atual.
+function newRow(id: string): HTMLElement {
+  const li = el('li')
+  li.dataset.id = id
+  li.ondragover = e => {
+    if (!dragId || dragId === id) return
+    e.preventDefault()
+    const r = li.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2
+    if (li.classList.contains('drop-after') !== after) li.classList.toggle('drop-after', after) // dragover dispara dezenas de vezes por segundo: só mexe no DOM se mudou
+    if (li.classList.contains('drop-before') === after) li.classList.toggle('drop-before', !after)
   }
+  li.ondragleave = () => li.classList.remove('drop-before', 'drop-after')
+  li.ondrop = async e => {
+    e.preventDefault()
+    if (!dragId || dragId === id) return
+    const after = li.classList.contains('drop-after')
+    const current = accounts.map(x => x.id)
+    const order = moveId(current, dragId, id, after)
+    dragId = null
+    if (order.every((x, i) => x === current[i])) { if (pendingRefresh) await refresh(); return } // soltou no mesmo lugar: sem IPC, sem disco
+    const r = await grid.reorderAccounts(order)
+    if (!r.ok) alertInline((r as { error: string }).error)
+    await refresh()
+  }
+  return li
+}
+
+const setText = (n: Element | null, t: string) => { if (n && n.textContent !== t) n.textContent = t }
+
+function renderList(): void {
+  const list = $('accounts')
+  const ids = new Set(accounts.map(a => a.id))
+  for (const [id, r] of rows) if (!ids.has(id)) { r.li.remove(); rows.delete(id) }
+  for (const n of [...list.children]) if (rows.get((n as HTMLElement).dataset.id ?? '')?.li !== n) n.remove()
+  accounts.forEach((a, i) => {
+    const canSleep = sleepDefaults.has(a.serverId) && !a.sleepUntil
+    const sig = rowSig(a, canSleep)
+    let row = rows.get(a.id)
+    if (!row) { row = { li: newRow(a.id), sig: '' }; rows.set(a.id, row) }
+    const li = row.li
+    if (!dragId) li.classList.remove('drop-before', 'drop-after', 'dragging') // como um <li> novo
+    if (row.sig !== sig) {
+      // Cartão refeito: se o campo de horas estava focado, o campo novo recebe o foco (o valor vem de sleepHours)
+      const f = document.activeElement
+      const hadHoursFocus = f instanceof HTMLInputElement && f.classList.contains('hours') && li.contains(f)
+      li.replaceChildren(...rowContent(a, canSleep))
+      li.style.borderLeft = '4px solid ' + styleFor(a.serverId).color
+      row.sig = sig
+      if (hadHoursFocus) (li.querySelector('input.hours') as HTMLInputElement | null)?.focus()
+    } else {
+      // textos baratos que o desenho total reescrevia a cada refresh
+      setText(li.querySelector('#m-' + CSS.escape(a.id)), metricText(a.id))
+      if (a.sleepUntil) setText(li.querySelector('#sl-' + CSS.escape(a.id)), `Soneca: ${remaining(a.sleepUntil)}`)
+    }
+    // só move se estiver fora do lugar: re-anexar um nó já posicionado tiraria o foco de quem está dentro dele
+    if (list.children[i] !== li) list.insertBefore(li, list.children[i] ?? null)
+  })
   renderCells(); renderDash()
 }
 
@@ -202,7 +249,7 @@ function alertInline(msg: string): void {
 }
 
 // sem confirm() nativo (dialog bloqueante): um segundo clique confirma.
-// O estado "armado" fica fora do DOM porque refresh() reconstrói a lista.
+// O estado "armado" fica fora do DOM porque refresh() pode refazer o cartão.
 // Soneca: o app NÃO inicia o Zzz/Descanso no jogo (não vê a página). Dois cliques para não fechar a view sem querer.
 let armedSleep: string | null = null
 async function sleepClick(a: Account): Promise<void> {
@@ -238,20 +285,39 @@ async function setZoom(id: string | null): Promise<void> {
   void refresh()
 }
 
+// Células reutilizadas por id (mesmo esquema da lista); a moldura só é refeita se nome/Eco/servidor mudarem.
+const cells = new Map<string, { cell: HTMLElement; sig: string }>()
+let emptyCell: HTMLElement | null = null
+
 function renderCells(): void {
   if (zoomId && !accounts.some(a => a.id === zoomId && a.open)) zoomId = null
   const open = accounts.filter(a => a.open && (!zoomId || a.id === zoomId))
-  const g = $('grid'); g.replaceChildren()
-  if (open.length === 0) { g.style.gridTemplateColumns = '1fr'; g.append(el('div', { className: 'empty', textContent: 'Nenhuma conta aberta' })); sendLayout(); return }
-  const cols = Math.ceil(Math.sqrt(open.length)), rows = Math.ceil(open.length / cols)
-  g.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`
-  g.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`
-  for (const a of open) {
-    const cell = el('div', { className: 'cell', id: 'cell-' + a.id },
-      el('span', { textContent: eco.has(a.id) ? `${a.nickname} · Eco (view escondida)` : a.nickname }))
-    cell.style.borderColor = styleFor(a.serverId).color // moldura colorida em volta da view do jogo
-    g.append(cell)
+  const g = $('grid')
+  const keep = new Set(open.map(a => a.id))
+  // Célula que sobra ganharia retângulo em flushLayout (a view continuaria visível): remove sempre.
+  for (const [id, c] of cells) if (!keep.has(id)) { c.cell.remove(); cells.delete(id) }
+  for (const n of [...g.children]) if (n !== emptyCell && cells.get(n.id.slice('cell-'.length))?.cell !== n) n.remove()
+  if (open.length === 0) {
+    g.style.gridTemplateColumns = '1fr'
+    emptyCell ??= el('div', { className: 'empty', textContent: 'Nenhuma conta aberta' })
+    if (g.firstChild !== emptyCell || g.childNodes.length !== 1) g.replaceChildren(emptyCell)
+    sendLayout(); return
   }
+  emptyCell?.remove()
+  const cols = Math.ceil(Math.sqrt(open.length)), nrows = Math.ceil(open.length / cols)
+  g.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`
+  g.style.gridTemplateRows = `repeat(${nrows}, minmax(0, 1fr))`
+  open.forEach((a, i) => {
+    const sig = JSON.stringify([a.nickname, eco.has(a.id), a.serverId])
+    let c = cells.get(a.id)
+    if (!c) { c = { cell: el('div', { className: 'cell', id: 'cell-' + a.id }), sig: '' }; cells.set(a.id, c) }
+    if (c.sig !== sig) {
+      c.cell.replaceChildren(el('span', { textContent: eco.has(a.id) ? `${a.nickname} · Eco (view escondida)` : a.nickname }))
+      c.cell.style.borderColor = styleFor(a.serverId).color // moldura colorida em volta da view do jogo
+      c.sig = sig
+    }
+    if (g.children[i] !== c.cell) g.insertBefore(c.cell, g.children[i] ?? null)
+  })
   sendLayout()
 }
 
