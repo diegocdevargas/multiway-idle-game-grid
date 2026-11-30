@@ -61,6 +61,7 @@ export class AccountStore {
     this.save()
   }
   get(id: string): Account | undefined { return this.list().find(a => a.id === id) }
+  private userCache = new Map<string, string | null>() // evita decifrar tudo a cada refresh
   get gridCap(): number { return this.data.gridCap }
   setGridCap(n: number): void { this.data.gridCap = n; this.save() }
   setOpen(id: string, v: boolean): void { v ? this.open.add(id) : this.open.delete(id) }
@@ -88,6 +89,7 @@ export class AccountStore {
     this.data.accounts = this.data.accounts.filter(a => a.id !== id)
     this.data.order = this.data.order.filter(x => x !== id)
     delete this.data.creds[id]
+    this.userCache.delete(id)
     delete this.data.sleeps[id]
     this.open.delete(id)
     this.save()
@@ -99,15 +101,29 @@ export class AccountStore {
     if (!this.box.isAvailable()) return err('criptografia do sistema indisponível: senha não salva')
     if (!user || !pass) return err('usuário e senha não podem ser vazios') // nunca sobrescrever com vazio
     this.data.creds[id] = this.box.encrypt(JSON.stringify({ user, pass })).toString('base64')
+    this.userCache.set(id, user)
     this.save()
     return ok()
   }
 
   hasCredentials(id: string): boolean { return id in this.data.creds }
 
+  /** Usuário/e-mail de login de cada conta com credencial (null = existe mas não decifra). NUNCA devolve a senha. */
+  loginUsers(): Record<string, string | null> {
+    const out: Record<string, string | null> = {}
+    for (const id of Object.keys(this.data.creds)) {
+      if (!this.userCache.has(id)) {
+        try { this.userCache.set(id, this.readCredentials(id)?.user ?? null) } catch { this.userCache.set(id, null) }
+      }
+      out[id] = this.userCache.get(id) ?? null
+    }
+    return out
+  }
+
   clearCredentials(id: string): Result {
     if (!this.data.accounts.some(a => a.id === id)) return err('conta inexistente')
     delete this.data.creds[id]
+    this.userCache.delete(id)
     this.save()
     return ok()
   }

@@ -87,8 +87,8 @@ function refresh(): Promise<void> {
 async function doRefresh(): Promise<void> {
   pendingRefresh = false
   accounts = await grid.listAccounts()
-  const creds = await Promise.all(accounts.map(a => grid.hasCredentials(a.id)))
-  accounts.forEach((a, i) => { if (creds[i]) hasCreds.add(a.id); else hasCreds.delete(a.id) })
+  loginUsers = await grid.getLoginUsers() // 1 chamada (antes: 1 por conta); também diz quem tem credencial
+  hasCreds.clear(); for (const id of Object.keys(loginUsers)) hasCreds.add(id)
   const usage = await grid.getUsage()
   usageByServer = usage.servers
   $('usage').textContent = `Grid ${usage.grid.open}/${usage.grid.cap === 0 ? '∞' : usage.grid.cap} · ` +
@@ -136,7 +136,7 @@ const rows = new Map<string, { li: HTMLElement; sig: string }>()
 const accountById = (id: string): Account | undefined => accounts.find(x => x.id === id)
 
 function rowSig(a: Account, canSleep: boolean): string {
-  return JSON.stringify([a.nickname, a.open, a.sleepUntil ?? null, eco.has(a.id), hasCreds.has(a.id), zoomId === a.id,
+  return JSON.stringify([a.nickname, a.open, a.sleepUntil ?? null, eco.has(a.id), hasCreds.has(a.id), loginUsers[a.id] ?? null, zoomId === a.id,
     armedSleep === a.id, armedRemove === a.id, renaming === a.id, states.get(a.id) ?? null, canSleep, a.serverId])
 }
 
@@ -170,6 +170,7 @@ function rowContent(a: Account, canSleep: boolean): HTMLElement[] {
   return [
     el('span', { className: 'name' }, grip(a), badge(a.serverId), ' ', nameOrEditor(a), el('button', { type: 'button', className: 'icon', textContent: '✎', title: 'Renomear', ariaLabel: 'Renomear ' + a.nickname, onclick: () => { renaming = id; renderList() } })),
     el('span', { className: 'muted', textContent: `${serverNames.get(a.serverId) ?? a.serverId}${st ? ' · ' + st : ''}` }),
+    ...(loginUsers[id] ? [el('span', { className: 'muted mail', textContent: loginUsers[id]!, title: 'E-mail/usuário de login salvo' })] : []),
     ...(a.sleepUntil ? [el('span', { className: 'muted', id: 'sl-' + id, textContent: `Soneca: ${remaining(a.sleepUntil)}` })] : []),
     el('span', { className: 'muted', id: 'm-' + id, textContent: metricText(id) }),
     btns,
@@ -317,11 +318,14 @@ function renderCells(): void {
   g.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`
   g.style.gridTemplateRows = `repeat(${nrows}, minmax(0, 1fr))`
   open.forEach((a, i) => {
-    const sig = JSON.stringify([a.nickname, eco.has(a.id), a.serverId])
+    const sig = JSON.stringify([a.nickname, eco.has(a.id), a.serverId, loginUsers[a.id] ?? null])
     let c = cells.get(a.id)
     if (!c) { c = { cell: el('div', { className: 'cell', id: 'cell-' + a.id }), sig: '' }; cells.set(a.id, c) }
     if (c.sig !== sig) {
-      c.cell.replaceChildren(el('span', { textContent: eco.has(a.id) ? `${a.nickname} · Eco (view escondida)` : a.nickname }))
+      // Faixa de título acima da view: apelido + e-mail da conta (a view começa abaixo dela, ver flushLayout)
+      const mail = loginUsers[a.id]
+      c.cell.replaceChildren(el('span', { className: 'bar' }, el('b', { textContent: eco.has(a.id) ? `${a.nickname} · Eco` : a.nickname }),
+        ...(mail ? [el('span', { className: 'mail', textContent: mail, title: mail })] : [])))
       c.cell.style.borderColor = styleFor(a.serverId).color // moldura colorida em volta da view do jogo
       c.sig = sig
     }
@@ -337,6 +341,7 @@ function sendLayout(): void {
   layoutQueued = true
   requestAnimationFrame(() => { layoutQueued = false; flushLayout() })
 }
+const CELL_BAR = 22 // altura (px) da faixa de título da célula; precisa bater com .cell > .bar no style.css
 function flushLayout(): void {
   const rects: Record<string, Rect> = {}
   for (const a of accounts.filter(x => x.open)) {
@@ -344,7 +349,7 @@ function flushLayout(): void {
     if (!c) continue
     const r = c.getBoundingClientRect()
     const bw = c.clientLeft // espessura da borda: a view fica DENTRO da moldura colorida
-    rects[a.id] = { x: r.x + bw, y: r.y + bw, width: r.width - 2 * bw, height: r.height - 2 * bw }
+    rects[a.id] = { x: r.x + bw, y: r.y + bw + CELL_BAR, width: r.width - 2 * bw, height: Math.max(1, r.height - 2 * bw - CELL_BAR) }
   }
   const key = JSON.stringify(rects)
   if (key === lastLayout) return
@@ -451,6 +456,7 @@ function setDash(open: boolean): void {
 }
 
 const hasCreds = new Set<string>()
+let loginUsers: Record<string, string | null> = {} // e-mail/usuário de login por conta (a senha nunca chega aqui)
 let credFor: Account | null = null
 
 function credModal(a: Account | null): void {

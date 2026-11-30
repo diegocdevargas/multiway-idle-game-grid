@@ -18,7 +18,9 @@ input, select { background: #12141a; color: var(--fg); border: 1px solid var(--l
 input.hours { width: 56px; padding: 4px 6px }
 #grid { display: grid; gap: 6px; padding: 6px; min-width: 0; min-height: 0 }
 .cell { border: 3px solid var(--line); border-radius: 6px; min-width: 0; min-height: 0; position: relative }
-.cell > span { position: absolute; top: 6px; left: 8px; color: var(--mut); font-size: 12px }
+.cell > .bar { position: absolute; top: 0; left: 0; right: 0; height: 22px; padding: 0 8px; display: flex; gap: 8px; align-items: center; color: var(--mut); font-size: 12px; white-space: nowrap; overflow: hidden }
+.cell > .bar b { color: var(--fg); font-weight: 600 }
+.cell > .bar .mail { overflow: hidden; text-overflow: ellipsis; min-width: 0 }
 .empty { display: grid; place-items: center; color: var(--mut); grid-column: 1 / -1 }
 fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 0; padding: 8px; display: grid; gap: 6px }
 legend { color: var(--mut); font-size: 12px; padding: 0 4px }
@@ -64,3 +66,5 @@ button.icon:hover { color: var(--fg) }
 input.rename { width: 9em }
 #dash .group { margin: 0 0 16px }
 #dash .ghead { margin: 0 0 8px; padding-bottom: 4px; font-size: 14px }
+
+#accounts li .mail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }

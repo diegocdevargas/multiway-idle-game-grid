@@ -47,6 +47,7 @@ export function registerIpc(win: BrowserWindow, store: AccountStore, registry: S
   handle(CH.reorderAccounts, z.tuple([z.array(id).max(1000)]), ([ids]) => store.reorder(ids), bad)
   handle(CH.setCredentials, z.tuple([id, z.string().min(1).max(200), z.string().min(1).max(200)]), ([i, u, p]) => store.setCredentials(i, u, p), bad)
   handle(CH.hasCredentials, z.tuple([id]), ([i]) => store.hasCredentials(i), false)
+  handle(CH.getLoginUsers, z.tuple([]), () => store.loginUsers(), {} as Record<string, string | null>)
   handle(CH.clearCredentials, z.tuple([id]), ([i]) => store.clearCredentials(i), bad)
   handle(CH.openView, z.tuple([id]), ([i]) => views.open(i), bad)
   handle(CH.closeView, z.tuple([id]), ([i]) => views.close(i), bad)

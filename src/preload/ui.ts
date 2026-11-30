@@ -10,6 +10,7 @@ const api: GridAPI = {
   renameAccount: (id, n) => ipcRenderer.invoke(CH.renameAccount, id, n),
   setCredentials: (id, u, p) => ipcRenderer.invoke(CH.setCredentials, id, u, p),
   hasCredentials: id => ipcRenderer.invoke(CH.hasCredentials, id),
+  getLoginUsers: () => ipcRenderer.invoke(CH.getLoginUsers),
   clearCredentials: id => ipcRenderer.invoke(CH.clearCredentials, id),
   openView: id => ipcRenderer.invoke(CH.openView, id),
   closeView: id => ipcRenderer.invoke(CH.closeView, id),

@@ -3,7 +3,7 @@ import type { ServerManifest } from './manifest.schema'
 
 export const CH = {
   listAccounts: 'grid:listAccounts', addAccount: 'grid:addAccount', removeAccount: 'grid:removeAccount',
-  renameAccount: 'grid:renameAccount', setCredentials: 'grid:setCredentials', hasCredentials: 'grid:hasCredentials',
+  renameAccount: 'grid:renameAccount', setCredentials: 'grid:setCredentials', hasCredentials: 'grid:hasCredentials', getLoginUsers: 'grid:getLoginUsers',
   clearCredentials: 'grid:clearCredentials', openView: 'grid:openView', closeView: 'grid:closeView',
   reloadView: 'grid:reloadView', setLayout: 'grid:setLayout', setFocus: 'grid:setFocus',
   setOverlayOpen: 'grid:setOverlayOpen', getServers: 'grid:getServers', getUsage: 'grid:getUsage',
@@ -31,6 +31,8 @@ export interface GridAPI {
   reorderAccounts(ids: string[]): Promise<Result>
   setCredentials(id: string, user: string, pass: string): Promise<Result>
   hasCredentials(id: string): Promise<boolean>
+  /** id -> usuário/e-mail salvo (null = não decifra). Só ids com credencial; nunca a senha. */
+  getLoginUsers(): Promise<Record<string, string | null>>
   clearCredentials(id: string): Promise<Result>
   openView(id: string): Promise<Result>
   closeView(id: string): Promise<Result>

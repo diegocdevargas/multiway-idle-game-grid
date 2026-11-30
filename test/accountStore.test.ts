@@ -34,6 +34,19 @@ describe('AccountStore', () => {
     expect(s.setCredentials(a.id, '', '').ok).toBe(false)
     expect(s.readCredentials(a.id)).toEqual({ user: 'u', pass: 'p' })
   })
+  it('loginUsers devolve só o usuário/e-mail (nunca a senha) e acompanha salvar/apagar/remover', () => {
+    const s = new AccountStore(dir, fakeBox()); const a = s.add('io', 'X'); const b = s.add('io', 'Y')
+    expect(s.loginUsers()).toEqual({})
+    s.setCredentials(a.id, 'a@b.com', 'segredo123')
+    expect(s.loginUsers()).toEqual({ [a.id]: 'a@b.com' })
+    expect(JSON.stringify(s.loginUsers())).not.toContain('segredo123')
+    s.setCredentials(a.id, 'novo@b.com', 'x'); expect(s.loginUsers()[a.id]).toBe('novo@b.com')
+    s.clearCredentials(a.id); expect(s.loginUsers()).toEqual({})
+    s.setCredentials(b.id, 'y@b.com', 'p'); s.remove(b.id); expect(s.loginUsers()).toEqual({})
+    // reabre do disco: decifra uma vez e guarda
+    s.setCredentials(a.id, 'a@b.com', 'p')
+    expect(new AccountStore(dir, fakeBox()).loginUsers()).toEqual({ [a.id]: 'a@b.com' })
+  })
   it('credencial não aparece em texto puro no arquivo', async () => {
     const s = new AccountStore(dir, fakeBox()); const a = s.add('io', 'X')
     s.setCredentials(a.id, 'usuario', 'segredo123')

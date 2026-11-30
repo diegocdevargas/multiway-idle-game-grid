@@ -101,5 +101,20 @@ await page.evaluate(`grid.removeAccount(${JSON.stringify(newId)}, true)`); await
 check('(e) remover tira só aquele cartão', (await cardIds()).length === n0 && !(await cardIds()).some(t => t.includes('Renomeada')))
 await page.click('#dashbtn')
 
+// (f) e-mail da conta no cartão da lista e na faixa de título da célula do grid
+const accts = await page.evaluate('grid.listAccounts()')
+const G = accts[0].id
+await page.evaluate(`grid.setCredentials(${JSON.stringify(G)}, 'jogador@exemplo.com', 'segredo-xyz')`)
+await page.evaluate(`grid.openView(${JSON.stringify(G)})`)
+await forceRefresh(); await sleep(1200)
+check('(f) cartão da lista mostra o e-mail', (await row(G).textContent()).includes('jogador@exemplo.com'))
+check('(f) célula do grid mostra apelido + e-mail', await page.evaluate(`(() => { const c = document.getElementById('cell-' + ${JSON.stringify(G)}); return !!c && c.textContent.includes('jogador@exemplo.com') })()`))
+check('(f) a senha não aparece em lugar nenhum da tela', !(await page.evaluate('document.body.innerText')).includes('segredo-xyz'))
+const bar = await page.evaluate(`(() => { const c = document.getElementById('cell-' + ${JSON.stringify(G)}); const r = c.getBoundingClientRect(); return { top: r.y + c.clientLeft, bar: c.querySelector('.bar').getBoundingClientRect().height } })()`)
+const viewY = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children[0].getBounds().y)
+check('(f) a view do jogo começa abaixo da faixa de título', Math.abs(viewY - (bar.top + bar.bar)) <= 2, `view.y=${viewY} faixa fim=${bar.top + bar.bar}`)
+await page.evaluate(`grid.clearCredentials(${JSON.stringify(G)})`); await forceRefresh(); await sleep(600)
+check('(f) apagar credenciais tira o e-mail da tela', !(await row(G).textContent()).includes('jogador@exemplo.com'))
+
 await app.close()
 process.exit(results.every(Boolean) ? 0 : 1)
