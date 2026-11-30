@@ -562,7 +562,7 @@ async function init(): Promise<void> {
     if (!$('modal').hidden) modal(false)
     else if (!$('cmodal').hidden) { ;($('cpass') as HTMLInputElement).value = ''; credModal(null) }
     else if (dashOpen) setDash(false)
-    else if (zoomId) setZoom(null)
+    else if (zoomId) void shrink()
   })
   ;($('form') as HTMLFormElement).onsubmit = async e => {
     e.preventDefault()
@@ -576,7 +576,7 @@ async function init(): Promise<void> {
     await refresh()
   }
   grid.onFullscreen(on => document.body.classList.toggle('fs', on))
-  grid.onZoomToggle(focused => setZoom(zoomId ? null : focused))
+  grid.onZoomToggle(focused => void (zoomId ? shrink() : setZoom(focused)))
   $('dashbtn').onclick = () => setDash(!dashOpen)
   $('shrinkall').onclick = () => void shrink()
   $('startall').onclick = async () => {
