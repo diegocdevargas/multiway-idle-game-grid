@@ -234,7 +234,7 @@ let zoomId: string | null = null
 async function setZoom(id: string | null): Promise<void> {
   zoomId = id
   // Conta em Eco está com a view escondida: ampliada ficaria uma área vazia. Sai do Eco ao ampliar.
-  if (id && eco.has(id)) { await grid.setEco(id, false); eco.delete(id) }
+  if (id) { await grid.setEco(id, false); eco.delete(id) } // idempotente; o estado local pode estar até 2 s defasado (atalho da bandeja)
   void refresh()
 }
 

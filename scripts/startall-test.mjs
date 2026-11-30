@@ -26,7 +26,9 @@ check('nada fechado: avisa e não quebra', /Nenhuma conta fechada/.test(await pa
 
 // Eco + ampliar sai do Eco
 await page.evaluate(`grid.setEco(${JSON.stringify(ids[0])}, true)`); await sleep(500)
-await page.locator('#accounts li', { hasText: 'A' }).first().getByRole('button', { name: 'Ampliar' }).click(); await sleep(1200)
-const k = await kids()
+await page.locator('#accounts li', { hasText: 'A' }).first().getByRole('button', { name: 'Ampliar' }).click()
+let k = await kids(), t = 0
+for (; t < 20 && k.filter(v => v.vis).length !== 1; t++) { await sleep(250); k = await kids() }
+console.log('latencia ate ampliar:', t * 250, 'ms')
 check('ampliar conta em Eco: view visível e grande', k.filter(v => v.vis).length === 1 && k.find(v => v.vis).b.width > 600, JSON.stringify(k.filter(v => v.vis).map(v => v.b)))
 await app.close()
