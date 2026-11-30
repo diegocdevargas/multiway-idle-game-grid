@@ -163,7 +163,7 @@ function rowContent(a: Account, canSleep: boolean): HTMLElement[] {
     })] : []),
     el('button', { type: 'button', textContent: eco.has(id) ? 'Sair do Eco' : 'Eco', disabled: !a.open, onclick: () => act(grid.setEco(id, !eco.has(id))) }),
     el('button', { type: 'button', textContent: hasCreds.has(id) ? 'Login ✓' : 'Login', title: 'Salvar usuário e senha (criptografados no Windows)', onclick: withCur(credModal) }),
-    el('button', { type: 'button', textContent: zoomId === id ? 'Reduzir' : 'Ampliar', disabled: !a.open, title: 'Ocupa o grid inteiro com esta conta (Esc volta)', onclick: () => setZoom(zoomId === id ? null : id) }),
+    el('button', { type: 'button', textContent: zoomId === id ? 'Reduzir' : 'Ampliar', disabled: !a.open, title: 'Ocupa o grid inteiro com esta conta (Esc volta)', onclick: () => void (zoomId === id ? shrink() : setZoom(id)) }),
     el('button', { type: 'button', textContent: 'Recarregar', disabled: !a.open, onclick: () => act(grid.reloadView(id)) }),
     el('button', { type: 'button', textContent: armedRemove === id ? 'Confirmar?' : 'Remover', onclick: withCur(remove) }),
   )
@@ -295,6 +295,26 @@ async function setZoom(id: string | null): Promise<void> {
   void refresh()
 }
 
+// Diminuir: o retorno ao grid mostra todas as views de uma vez (pico na GPU). Antes, põe em Eco quem ainda não
+// está (a view some e para de pintar), troca o layout e devolve as contas ao estado anterior, uma a uma.
+let shrinking = false
+const pause = (ms: number) => new Promise<void>(r => setTimeout(r, ms))
+async function shrink(): Promise<void> {
+  if (shrinking || !zoomId) return
+  shrinking = true
+  try {
+    accounts = await grid.listAccounts()
+    await pollMetrics() // atualiza o conjunto Eco local (pode estar 2 s defasado)
+    const added = accounts.filter(a => a.open && !eco.has(a.id)).map(a => a.id)
+    await Promise.all(added.map(id => grid.setEco(id, true)))
+    for (const id of added) eco.add(id)
+    await setZoom(null)
+    await pause(300) // deixa o layout do grid assentar com tudo escondido
+    for (const id of added) { await grid.setEco(id, false); eco.delete(id); await pause(80) }
+    await refresh()
+  } finally { shrinking = false }
+}
+
 // Células reutilizadas por id (mesmo esquema da lista); a moldura só é refeita se nome/Eco/servidor mudarem.
 const cells = new Map<string, { cell: HTMLElement; sig: string }>()
 let emptyCell: HTMLElement | null = null
@@ -327,8 +347,10 @@ function renderCells(): void {
       const mail = loginUsers[a.id]
       c.cell.replaceChildren(el('span', { className: 'bar' }, el('b', { textContent: eco.has(a.id) ? `${a.nickname} · Eco` : a.nickname }),
         ...(mail ? [el('span', { className: 'mail', textContent: mail, title: mail })] : []),
-        // Ícone no canto superior direito para ampliar (só com o grid normal; ampliada sai com Esc ou "Diminuir todas")
-        ...(zoomId ? [] : [el('button', { type: 'button', className: 'zoom-icon', textContent: '⤢', title: 'Ampliar esta conta', ariaLabel: 'Ampliar ' + a.nickname, onclick: () => void setZoom(a.id) })])))
+        // Ícone no canto superior direito para ampliar (⤢ amplia; na ampliada vira ⤡ e diminui)
+        el('button', zoomId
+          ? { type: 'button', className: 'zoom-icon', textContent: '⤡', title: 'Diminuir (Esc também)', ariaLabel: 'Diminuir ' + a.nickname, onclick: () => void shrink() }
+          : { type: 'button', className: 'zoom-icon', textContent: '⤢', title: 'Ampliar esta conta', ariaLabel: 'Ampliar ' + a.nickname, onclick: () => void setZoom(a.id) })))
       c.cell.style.borderColor = styleFor(a.serverId).color // moldura colorida em volta da view do jogo
       c.sig = sig
     }
@@ -556,7 +578,7 @@ async function init(): Promise<void> {
   grid.onFullscreen(on => document.body.classList.toggle('fs', on))
   grid.onZoomToggle(focused => setZoom(zoomId ? null : focused))
   $('dashbtn').onclick = () => setDash(!dashOpen)
-  $('shrinkall').onclick = () => void setZoom(null)
+  $('shrinkall').onclick = () => void shrink()
   $('startall').onclick = async () => {
     const now = Date.now()
     accounts = await grid.listAccounts() // lista atual, não a do último desenho
