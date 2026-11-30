@@ -28,6 +28,8 @@ function remaining(until: number): string {
   const m = Math.ceil(ms / 60_000)
   return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}min` : `${m}min`
 }
+let usageByServer: Record<string, { used: number; max: number }> = {}
+let srvFilter = '' // filtro da lista lateral por servidor ('' = todos)
 let eco = new Set<string>()
 let perAccount: Record<string, { memMB: number; cpu: number }> = {}
 
@@ -88,6 +90,7 @@ async function doRefresh(): Promise<void> {
   const creds = await Promise.all(accounts.map(a => grid.hasCredentials(a.id)))
   accounts.forEach((a, i) => { if (creds[i]) hasCreds.add(a.id); else hasCreds.delete(a.id) })
   const usage = await grid.getUsage()
+  usageByServer = usage.servers
   $('usage').textContent = `Grid ${usage.grid.open}/${usage.grid.cap === 0 ? '∞' : usage.grid.cap} · ` +
     Object.entries(usage.servers).filter(([, u]) => u.used > 0)
       .map(([id, u]) => `${serverNames.get(id) ?? id} ${u.used}/${u.max}`).join(' · ')
@@ -213,6 +216,7 @@ function renderList(): void {
     let row = rows.get(a.id)
     if (!row) { row = { li: newRow(a.id), sig: '' }; rows.set(a.id, row) }
     const li = row.li
+    li.hidden = srvFilter !== '' && a.serverId !== srvFilter
     if (!dragId) li.classList.remove('drop-before', 'drop-after', 'dragging') // como um <li> novo
     if (row.sig !== sig) {
       // Cartão refeito: se o campo de horas estava focado, o campo novo recebe o foco (o valor vem de sleepHours)
@@ -359,18 +363,31 @@ const syncOverlay = () => grid.setOverlayOpen(dashOpen || modalOpen || credOpen)
 // (Com dezenas de contas e vários jogos, recriar tudo a cada 2 s custava DOM e piscava.)
 interface DashCard { el: HTMLElement; name: HTMLElement; srv: HTMLElement; st: HTMLElement; met: HTMLElement; sig: string }
 const dashCards = new Map<string, DashCard>()
-let dashSkel: { tot: HTMLElement[]; app: HTMLElement; cards: HTMLElement; empty: HTMLElement } | null = null
+interface DashGroup { sec: HTMLElement; head: HTMLElement; cards: HTMLElement }
+const dashGroups = new Map<string, DashGroup>()
+let dashSkel: { tot: HTMLElement[]; app: HTMLElement; groups: HTMLElement; empty: HTMLElement } | null = null
 
 function dashSkeleton() {
   if (dashSkel) return dashSkel
   const tot = [0, 1, 2, 3].map(() => el('span'))
   const app = el('p', { className: 'muted' })
-  const cards = el('div', { className: 'cards' })
+  const groups = el('div', { className: 'groups' })
   const empty = el('p', { className: 'muted', textContent: 'Nenhuma conta ainda.' })
   $('dash').replaceChildren(
-    el('div', { className: 'tot' }, ...tot), app, cards, empty,
+    el('div', { className: 'tot' }, ...tot), app, groups, empty,
     el('p', { className: 'muted', textContent: 'Ouro/h, shiny e depósito aparecem aqui quando houver adaptador do jogo (precisa do arquivo fixtures gravado com "ler respostas de rede" ligado).' }))
-  return (dashSkel = { tot, app, cards, empty })
+  return (dashSkel = { tot, app, groups, empty })
+}
+
+// Um bloco por servidor (jogo) com a cota "usadas/máx"; só servidores que têm conta aparecem.
+function dashGroup(serverId: string): DashGroup {
+  let g = dashGroups.get(serverId)
+  if (!g) {
+    const head = el('h3', { className: 'ghead' }), cards = el('div', { className: 'cards' })
+    g = { sec: el('section', { className: 'group' }, head, cards), head, cards }
+    dashGroups.set(serverId, g)
+  }
+  return g
 }
 
 function dashCard(a: Account): DashCard {
@@ -394,21 +411,35 @@ function renderDash(): void {
   k.empty.hidden = accounts.length > 0
   const live = new Set(accounts.map(a => a.id))
   for (const [id, c] of dashCards) if (!live.has(id)) { c.el.remove(); dashCards.delete(id) }
-  accounts.forEach((a, i) => {
-    const c = dashCard(a)
-    const s = accountStatus(a, states.get(a.id), eco.has(a.id), now)
-    // nome/servidor/tom só mudam raramente: assinatura; status e métricas mudam o tempo todo: texto direto (setText ignora igual)
-    const sig = [a.nickname, a.serverId, s.tone].join('|')
-    if (c.sig !== sig) {
-      c.name.replaceChildren(badge(a.serverId), ' ' + a.nickname)
-      setText(c.srv, serverNames.get(a.serverId) ?? a.serverId)
-      c.el.className = 'card ' + s.tone
-      c.el.style.borderTop = '3px solid ' + styleFor(a.serverId).color
-      c.sig = sig
+  const used = new Set(accounts.map(a => a.serverId))
+  for (const [sid, g] of dashGroups) if (!used.has(sid)) { g.sec.remove(); dashGroups.delete(sid) }
+  // grupos na ordem dos servidores; cartões dentro do grupo na ordem das contas
+  const order = [...serverNames.keys()].filter(sid => used.has(sid))
+  for (const sid of used) if (!order.includes(sid)) order.push(sid) // servidor desconhecido: ainda aparece
+  order.forEach((sid, gi) => {
+    const g = dashGroup(sid)
+    const u = usageByServer[sid]
+    setText(g.head, `${serverNames.get(sid) ?? sid} · ${u ? `${u.used}/${u.max}` : accounts.filter(a => a.serverId === sid).length} contas`)
+    g.head.style.borderBottom = '2px solid ' + styleFor(sid).color
+    if (k.groups.children[gi] !== g.sec) k.groups.insertBefore(g.sec, k.groups.children[gi] ?? null)
+    let ci = 0
+    for (const a of accounts) {
+      if (a.serverId !== sid) continue
+      const c = dashCard(a)
+      const s = accountStatus(a, states.get(a.id), eco.has(a.id), now)
+      const sig = [a.nickname, a.serverId, s.tone].join('|')
+      if (c.sig !== sig) {
+        c.name.replaceChildren(badge(a.serverId), ' ' + a.nickname)
+        setText(c.srv, serverNames.get(a.serverId) ?? a.serverId)
+        c.el.className = 'card ' + s.tone
+        c.el.style.borderTop = '3px solid ' + styleFor(a.serverId).color
+        c.sig = sig
+      }
+      setText(c.st, s.icon + ' ' + s.label + (a.sleepUntil ? ': ' + remaining(a.sleepUntil) : ''))
+      setText(c.met, metricText(a.id))
+      if (g.cards.children[ci] !== c.el) g.cards.insertBefore(c.el, g.cards.children[ci] ?? null)
+      ci++
     }
-    setText(c.st, s.icon + ' ' + s.label + (a.sleepUntil ? ': ' + remaining(a.sleepUntil) : ''))
-    setText(c.met, metricText(a.id))
-    if (k.cards.children[i] !== c.el) k.cards.insertBefore(c.el, k.cards.children[i] ?? null)
   })
 }
 function setDash(open: boolean): void {
@@ -466,6 +497,9 @@ async function init(): Promise<void> {
   serverStyles = new Map(servers.map(s => [s.id, styleOf(s)]))
   sleepDefaults = new Map(servers.filter(s => s.offline?.kind === 'sleep').map(s => [s.id, s.offline?.hoursFree ?? 6]))
   const sel = $('srv') as HTMLSelectElement
+  const flt = $('srvfilter') as HTMLSelectElement
+  for (const s of servers) flt.append(el('option', { value: s.id, textContent: s.name }))
+  flt.onchange = () => { srvFilter = flt.value; void refresh() }
   for (const s of servers) sel.append(el('option', { value: s.id, textContent: `${s.name} (máx. ${s.limits.maxAccounts})` }))
 
   const syncNote = () => { $('note').hidden = servers.find(s => s.id === sel.value)?.builtin ?? true }
@@ -534,4 +568,6 @@ async function init(): Promise<void> {
   window.addEventListener('resize', sendLayout)
   await refresh()
 }
+// Gancho só para os testes de carga (scripts/scale-test.mjs): mede refresh/poll de dentro do renderer.
+;(window as unknown as { __idleGridTest: unknown }).__idleGridTest = { refresh, pollMetrics }
 void init()

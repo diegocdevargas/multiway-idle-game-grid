@@ -15,6 +15,7 @@
     "tap-test": "node scripts/tap-test.mjs",
     "dnd-test": "npm run build && node scripts/dnd-test.mjs",
     "zoom-test": "npm run build && node scripts/zoom-test.mjs",
+    "scale-test": "npm run build && node scripts/scale-test.mjs",
     "startall-test": "npm run build && node scripts/startall-test.mjs",
     "incremental-test": "npm run build && node scripts/incremental-test.mjs",
     "start": "npm run build && electron .",
