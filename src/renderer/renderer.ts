@@ -69,11 +69,24 @@ let dragId: string | null = null
 let renaming: string | null = null
 let pendingRefresh = false // eventos que chegaram durante arrastar/renomear: reaplicados uma vez só, no fim
 
-async function refresh(): Promise<void> {
-  if (dragId || renaming) { pendingRefresh = true; return }
+// Vários eventos seguidos (ex.: N contas abrindo) viram no máximo uma atualização em andamento + uma pendente.
+let refreshRun: Promise<void> | null = null, refreshAgain = false
+function refresh(): Promise<void> {
+  if (dragId || renaming) { pendingRefresh = true; return Promise.resolve() }
+  if (refreshRun) { refreshAgain = true; return refreshRun } // quem espera recebe dados do ciclo em andamento + o pendente
+  refreshRun = (async () => {
+    try {
+      do { refreshAgain = false; await doRefresh() } while (refreshAgain && !dragId && !renaming)
+      if (refreshAgain) pendingRefresh = true
+    } finally { refreshRun = null }
+  })()
+  return refreshRun
+}
+async function doRefresh(): Promise<void> {
   pendingRefresh = false
   accounts = await grid.listAccounts()
-  for (const a of accounts) { if (await grid.hasCredentials(a.id)) hasCreds.add(a.id); else hasCreds.delete(a.id) }
+  const creds = await Promise.all(accounts.map(a => grid.hasCredentials(a.id)))
+  accounts.forEach((a, i) => { if (creds[i]) hasCreds.add(a.id); else hasCreds.delete(a.id) })
   const usage = await grid.getUsage()
   $('usage').textContent = `Grid ${usage.grid.open}/${usage.grid.cap === 0 ? '∞' : usage.grid.cap} · ` +
     Object.entries(usage.servers).filter(([, u]) => u.used > 0)
@@ -218,8 +231,10 @@ async function remove(a: Account): Promise<void> {
 // Ampliar: só a conta ampliada ganha célula (ocupa o grid todo); as outras ficam sem retângulo, então o main
 // as esconde (setVisible(false)) mas elas SEGUEM rodando. É só layout: nenhuma view é recriada.
 let zoomId: string | null = null
-function setZoom(id: string | null): void {
+async function setZoom(id: string | null): Promise<void> {
   zoomId = id
+  // Conta em Eco está com a view escondida: ampliada ficaria uma área vazia. Sai do Eco ao ampliar.
+  if (id && eco.has(id)) { await grid.setEco(id, false); eco.delete(id) }
   void refresh()
 }
 
@@ -240,7 +255,14 @@ function renderCells(): void {
   sendLayout()
 }
 
+// Vários gatilhos (ResizeObserver, resize, renderCells) viram no máximo 1 envio por quadro, e só se algo mudou.
+let layoutQueued = false, lastLayout = ''
 function sendLayout(): void {
+  if (layoutQueued) return
+  layoutQueued = true
+  requestAnimationFrame(() => { layoutQueued = false; flushLayout() })
+}
+function flushLayout(): void {
   const rects: Record<string, Rect> = {}
   for (const a of accounts.filter(x => x.open)) {
     const c = document.getElementById('cell-' + a.id)
@@ -249,6 +271,9 @@ function sendLayout(): void {
     const bw = c.clientLeft // espessura da borda: a view fica DENTRO da moldura colorida
     rects[a.id] = { x: r.x + bw, y: r.y + bw, width: r.width - 2 * bw, height: r.height - 2 * bw }
   }
+  const key = JSON.stringify(rects)
+  if (key === lastLayout) return
+  lastLayout = key
   grid.setLayout(rects)
 }
 
@@ -383,6 +408,17 @@ async function init(): Promise<void> {
   grid.onFullscreen(on => document.body.classList.toggle('fs', on))
   grid.onZoomToggle(focused => setZoom(zoomId ? null : focused))
   $('dashbtn').onclick = () => setDash(!dashOpen)
+  $('startall').onclick = async () => {
+    const now = Date.now()
+    accounts = await grid.listAccounts() // lista atual, não a do último desenho
+    const closed = accounts.filter(a => !a.open && (!a.sleepUntil || a.sleepUntil <= now))
+    if (closed.length === 0) { alertInline('Nenhuma conta fechada para iniciar'); return }
+    for (const a of closed) {
+      const r = await grid.openView(a.id)
+      if (!r.ok) { alertInline((r as { error: string }).error); break } // ex.: grid cheio: para no primeiro erro
+    }
+    await pollMetrics(); await refresh()
+  }
   $('ecoall').onclick = () => {
     const open = accounts.filter(a => a.open)
     void act(grid.setEco('all', !(open.length > 0 && open.every(a => eco.has(a.id)))))

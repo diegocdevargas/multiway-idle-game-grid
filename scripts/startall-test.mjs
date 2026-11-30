@@ -1,0 +1,32 @@
+// "Iniciar todos", duplo clique para ampliar e Eco ao ampliar (precisa de `npm run build`). Uso: node scripts/startall-test.mjs
+import { _electron as electron } from 'playwright-core'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const check = (name, pass, extra = '') => console.log(`${pass ? 'OK  ' : 'FAIL'} ${name} ${extra}`)
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+const app = await electron.launch({ args: ['.', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'idle-grid-startall-'))}`] })
+const page = await app.firstWindow()
+await page.waitForSelector('#accounts', { state: 'attached' })
+const kids = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.map(c => ({ vis: c.getVisible(), b: c.getBounds() })))
+const accs = () => page.evaluate('grid.listAccounts()')
+
+const ids = []
+for (const [s, n] of [['idleworld','A'],['idleworld','B'],['idleworld','C'],['pokeidleio','D'],['pokeidleio','E']]) { const r = await page.evaluate(`grid.addAccount('${s}', '${n}')`); if (!r.ok) throw new Error(r.error); ids.push(r.value.id) }
+await page.evaluate('grid.setGridCap(3)')
+await page.click('#startall'); await sleep(3000)
+check('teto 3: abre só 3 e para', (await accs()).filter(a => a.open).length === 3, String((await accs()).filter(a => a.open).length))
+check('mostra a mensagem de grid cheio', /Grid cheio/.test(await page.textContent('#msg')))
+await page.evaluate('grid.setGridCap(0)')
+await page.click('#startall'); await sleep(3000)
+check('sem teto: abre todas (5)', (await accs()).filter(a => a.open).length === 5)
+await page.click('#startall'); await sleep(500)
+check('nada fechado: avisa e não quebra', /Nenhuma conta fechada/.test(await page.textContent('#msg')))
+
+// Eco + ampliar sai do Eco
+await page.evaluate(`grid.setEco(${JSON.stringify(ids[0])}, true)`); await sleep(500)
+await page.locator('#accounts li', { hasText: 'A' }).first().getByRole('button', { name: 'Ampliar' }).click(); await sleep(1200)
+const k = await kids()
+check('ampliar conta em Eco: view visível e grande', k.filter(v => v.vis).length === 1 && k.find(v => v.vis).b.width > 600, JSON.stringify(k.filter(v => v.vis).map(v => v.b)))
+await app.close()
