@@ -228,7 +228,12 @@ function renderList(): void {
       if (a.sleepUntil) setText(li.querySelector('#sl-' + CSS.escape(a.id)), `Soneca: ${remaining(a.sleepUntil)}`)
     }
     // só move se estiver fora do lugar: re-anexar um nó já posicionado tiraria o foco de quem está dentro dele
-    if (list.children[i] !== li) list.insertBefore(li, list.children[i] ?? null)
+    if (list.children[i] !== li) {
+      const ref = list.children[i] ?? null
+      const mv = (list as unknown as { moveBefore?: (n: Node, r: Node | null) => void }).moveBefore
+      if (mv && li.parentNode === list) mv.call(list, li, ref) // moveBefore preserva foco e estado do nó movido (Chromium 133+)
+      else list.insertBefore(li, ref)
+    }
   })
   renderCells(); renderDash()
 }

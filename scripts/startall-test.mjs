@@ -4,10 +4,12 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const check = (name, pass, extra = '') => console.log(`${pass ? 'OK  ' : 'FAIL'} ${name} ${extra}`)
+const results = []
+const check = (name, pass, extra = '') => { results.push(pass); console.log(`${pass ? 'OK  ' : 'FAIL'} ${name} ${extra}`) }
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 const app = await electron.launch({ args: ['.', `--user-data-dir=${mkdtempSync(join(tmpdir(), 'idle-grid-startall-'))}`] })
 const page = await app.firstWindow()
+page.on('console', m => m.type() === 'error' && console.log('CONSOLE', m.text())); page.on('pageerror', e => console.log('PAGEERR', e.message))
 await page.waitForSelector('#accounts', { state: 'attached' })
 const kids = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.map(c => ({ vis: c.getVisible(), b: c.getBounds() })))
 const accs = () => page.evaluate('grid.listAccounts()')
@@ -31,4 +33,17 @@ let k = await kids(), t = 0
 for (; t < 20 && k.filter(v => v.vis).length !== 1; t++) { await sleep(250); k = await kids() }
 console.log('latencia ate ampliar:', t * 250, 'ms')
 check('ampliar conta em Eco: view visível e grande', k.filter(v => v.vis).length === 1 && k.find(v => v.vis).b.width > 600, JSON.stringify(k.filter(v => v.vis).map(v => v.b)))
+
+// Duplo clique dentro da view reduz (estava ampliada) e outro duplo clique amplia de novo (entrada sintética do Electron)
+const dbl = () => app.evaluate(({ BrowserWindow }) => {
+  const v = BrowserWindow.getAllWindows()[0].contentView.children.find(c => c.getVisible())
+  const pt = { x: 50, y: 50, button: 'left' }
+  v.webContents.sendInputEvent({ type: 'mouseDown', clickCount: 1, ...pt }); v.webContents.sendInputEvent({ type: 'mouseUp', clickCount: 1, ...pt })
+  v.webContents.sendInputEvent({ type: 'mouseDown', clickCount: 2, ...pt }); v.webContents.sendInputEvent({ type: 'mouseUp', clickCount: 2, ...pt })
+})
+await dbl(); await sleep(1500)
+check('duplo clique na conta ampliada volta ao grid (5 visíveis)', (await kids()).filter(v => v.vis).length === 5, String((await kids()).filter(v => v.vis).length))
+await dbl(); await sleep(1500)
+check('duplo clique em uma conta amplia (1 visível)', (await kids()).filter(v => v.vis).length === 1, String((await kids()).filter(v => v.vis).length))
 await app.close()
+process.exit(results.every(Boolean) ? 0 : 1)
