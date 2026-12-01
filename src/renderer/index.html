@@ -22,6 +22,7 @@
     </label>
     <ul id="accounts"></ul>
     <button id="add" type="button">+ Adicionar conta</button>
+    <button id="addsrv" type="button" title="Cadastra outro jogo/servidor pelo endereço">+ Adicionar servidor</button>
     <div class="row"><button id="exp" type="button">Exportar contas</button><button id="imp" type="button">Importar contas</button></div>
     <p class="muted">A exportação não leva senhas nem sessões. Contas importadas são novas: faça login de novo.</p>
     <fieldset id="inj">
@@ -46,6 +47,20 @@
       <div class="row">
         <button type="button" id="cancel">Cancelar</button>
         <button type="submit">Criar</button>
+      </div>
+    </form>
+  </div>
+  <div id="smodal" hidden role="dialog" aria-modal="true" aria-labelledby="smt">
+    <form id="sform">
+      <h2 id="smt">Novo servidor</h2>
+      <label>Nome <input id="sname" maxlength="60" required autocomplete="off"></label>
+      <label>Endereço do jogo (https) <input id="surl" required maxlength="300" autocomplete="off" placeholder="https://exemplo.com/jogar"></label>
+      <label>Máximo de contas por jogador <input id="smax" type="number" min="1" max="8" value="1" required></label>
+      <p class="muted">O app não verifica as regras do servidor: confira o limite de contas e se várias contas são permitidas. O preenchimento de login começa desligado.</p>
+      <p id="serr" class="error" role="alert"></p>
+      <div class="row">
+        <button type="button" id="scancel">Cancelar</button>
+        <button type="submit">Adicionar</button>
       </div>
     </form>
   </div>

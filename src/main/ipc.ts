@@ -86,6 +86,10 @@ export function registerIpc(win: BrowserWindow, store: AccountStore, registry: S
     const procs = app.getAppMetrics()
     return { perAccount: collectMetrics(procs, views.pids()), app: summarizeApp(procs), eco: views.ecoIds() }
   }, { perAccount: {}, app: { memMB: 0, cpu: 0, gpuMemMB: 0, gpuCpu: 0, processes: 0 }, eco: [] } as MetricsSnapshot)
+  handle(CH.addServer, z.tuple([z.object({
+    name: text(60), url: text(300), maxAccounts: z.number().int().min(1).max(8),
+    color: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(), icon: z.string().trim().max(3).optional(),
+  })]), ([input]) => registry.addUser(input), bad as Result<{ id: string }>)
   handle(CH.getServers, z.tuple([]), () => registry.list().map(s => ({ ...s, builtin: registry.builtinIds.has(s.id) })), [])
   handle(CH.getUsage, z.tuple([]), (): Usage => {
     const accounts = store.list()

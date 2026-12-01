@@ -30,6 +30,11 @@ legend { color: var(--mut); font-size: 12px; padding: 0 4px }
 #cform { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; width: 340px; display: grid; gap: 12px }
 #cform h2 { margin: 0; font-size: 16px }
 #cform label { display: grid; gap: 4px }
+#smodal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center }
+#smodal[hidden] { display: none }
+#sform { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; width: 340px; display: grid; gap: 12px }
+#sform h2 { margin: 0; font-size: 16px }
+#sform label { display: grid; gap: 4px }
 #modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center }
 #modal[hidden] { display: none }
 #form { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; width: 340px; display: grid; gap: 12px }

@@ -19,6 +19,7 @@ const api: GridAPI = {
   setFocus: id => ipcRenderer.send(CH.setFocus, id),
   setOverlayOpen: open => ipcRenderer.send(CH.setOverlayOpen, open),
   getServers: () => ipcRenderer.invoke(CH.getServers),
+  addServer: input => ipcRenderer.invoke(CH.addServer, input),
   getUsage: () => ipcRenderer.invoke(CH.getUsage),
   setGridCap: n => ipcRenderer.invoke(CH.setGridCap, n),
   setInjectionLevel: (serverId, level) => ipcRenderer.invoke(CH.setInjectionLevel, serverId, level),

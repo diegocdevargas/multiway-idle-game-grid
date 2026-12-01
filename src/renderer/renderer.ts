@@ -529,21 +529,46 @@ function modal(open: boolean): void {
   else $('add').focus()
 }
 
-async function init(): Promise<void> {
+function serverModal(open: boolean): void {
+  $('smodal').hidden = !open
+  modalOpen = open; syncOverlay()
+  if (open) { $('serr').textContent = ''; for (const i of ['sname', 'surl']) ($(i) as HTMLInputElement).value = ''; ($('smax') as HTMLInputElement).value = '1'; $('sname').focus() }
+  else $('addsrv').focus()
+}
+
+// (Re)carrega os servidores e tudo que depende deles: nomes, cores, seletores e níveis de login.
+async function loadServers(): Promise<void> {
   const servers = await grid.getServers()
   serverNames = new Map(servers.map(s => [s.id, s.name]))
   serverStyles = new Map(servers.map(s => [s.id, styleOf(s)]))
   sleepDefaults = new Map(servers.filter(s => s.offline?.kind === 'sleep').map(s => [s.id, s.offline?.hoursFree ?? 6]))
   const sel = $('srv') as HTMLSelectElement
   const flt = $('srvfilter') as HTMLSelectElement
+  ;[...flt.options].slice(1).forEach(o => o.remove())
   for (const s of servers) flt.append(el('option', { value: s.id, textContent: s.name }))
-  flt.onchange = () => { srvFilter = flt.value; void refresh() }
+  flt.value = srvFilter
+  sel.replaceChildren()
   for (const s of servers) sel.append(el('option', { value: s.id, textContent: `${s.name} (máx. ${s.limits.maxAccounts})` }))
 
   const syncNote = () => { $('note').hidden = servers.find(s => s.id === sel.value)?.builtin ?? true }
   sel.onchange = syncNote
   syncNote()
   await renderInjection(servers)
+}
+
+async function init(): Promise<void> {
+  await loadServers()
+  ;($('srvfilter') as HTMLSelectElement).onchange = e => { srvFilter = (e.target as HTMLSelectElement).value; void refresh() }
+  $('addsrv').onclick = () => serverModal(true)
+  $('scancel').onclick = () => serverModal(false)
+  ;($('sform') as HTMLFormElement).onsubmit = async e => {
+    e.preventDefault()
+    const r = await grid.addServer({ name: ($('sname') as HTMLInputElement).value, url: ($('surl') as HTMLInputElement).value, maxAccounts: Number(($('smax') as HTMLInputElement).value) })
+    if (!r.ok) { $('serr').textContent = r.error; return }
+    await loadServers()
+    ;($('srv') as HTMLSelectElement).value = r.value.id // já deixa selecionado para criar a conta
+    serverModal(false); await refresh()
+  }
   ;($('cform') as HTMLFormElement).onsubmit = async e => {
     e.preventDefault()
     if (!credFor) return
@@ -566,14 +591,15 @@ async function init(): Promise<void> {
   $('cancel').onclick = () => modal(false)
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return
-    if (!$('modal').hidden) modal(false)
+    if (!$('smodal').hidden) serverModal(false)
+    else if (!$('modal').hidden) modal(false)
     else if (!$('cmodal').hidden) { ;($('cpass') as HTMLInputElement).value = ''; credModal(null) }
     else if (dashOpen) setDash(false)
     else if (zoomId) void shrink()
   })
   ;($('form') as HTMLFormElement).onsubmit = async e => {
     e.preventDefault()
-    const r = await grid.addAccount(sel.value, ($('nick') as HTMLInputElement).value)
+    const r = await grid.addAccount(($('srv') as HTMLSelectElement).value, ($('nick') as HTMLInputElement).value)
     if (!r.ok) { $('err').textContent = r.error; return }
     modal(false); await refresh()
   }

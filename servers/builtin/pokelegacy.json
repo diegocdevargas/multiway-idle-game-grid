@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "pokelegacy",
+  "color": "#e6b800", "icon": "PL", "name": "PokeLegacy Online",
+  "origins": ["https://pokelegacyonline.com.br", "https://www.pokelegacyonline.com.br"],
+  "startUrl": "https://pokelegacyonline.com.br/jogar",
+  "limits": { "maxAccounts": 4, "source": "https://pokelegacyonline.com.br/termos (limite de contas nao encontrado nos termos: valor provisorio, confirmar com a staff)", "verifiedAt": "2026-11-30" },
+  "offline": { "kind": "none" },
+  "injection": { "default": "none", "max": "none" },
+  "adapter": { "type": "generic" },
+  "currencies": [],
+  "rmt": { "allowed": false, "note": "Termos proibem venda/troca de contas e uso de bots, scripts e macros; por isso o preenchimento de login fica indisponivel neste servidor." },
+  "shinyRate": null
+}

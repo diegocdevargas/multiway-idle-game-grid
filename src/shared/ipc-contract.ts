@@ -6,7 +6,7 @@ export const CH = {
   renameAccount: 'grid:renameAccount', setCredentials: 'grid:setCredentials', hasCredentials: 'grid:hasCredentials', getLoginUsers: 'grid:getLoginUsers',
   clearCredentials: 'grid:clearCredentials', openView: 'grid:openView', closeView: 'grid:closeView',
   reloadView: 'grid:reloadView', setLayout: 'grid:setLayout', setFocus: 'grid:setFocus',
-  setOverlayOpen: 'grid:setOverlayOpen', getServers: 'grid:getServers', getUsage: 'grid:getUsage',
+  setOverlayOpen: 'grid:setOverlayOpen', getServers: 'grid:getServers', addServer: 'grid:addServer', getUsage: 'grid:getUsage',
   setGridCap: 'grid:setGridCap', setEco: 'grid:setEco', setInjectionLevel: 'grid:setInjectionLevel', getInjectionLevels: 'grid:getInjectionLevels', markSleeping: 'grid:markSleeping', wake: 'grid:wake', getMetrics: 'grid:getMetrics', paneState: 'grid:paneState', reorderAccounts: 'grid:reorderAccounts', fullscreen: 'grid:fullscreen', zoomToggle: 'grid:zoomToggle', exportData: 'grid:exportData', importData: 'grid:importData',
 } as const
 
@@ -41,6 +41,8 @@ export interface GridAPI {
   setFocus(id: string | null): void
   setOverlayOpen(open: boolean): void
   getServers(): Promise<(ServerManifest & { builtin: boolean })[]>
+  /** Adiciona um servidor do usuário (https; o preenchimento de login começa desligado). */
+  addServer(input: { name: string; url: string; maxAccounts: number; color?: string; icon?: string }): Promise<Result<{ id: string }>>
   getUsage(): Promise<Usage>
   setGridCap(n: number): Promise<Result>
   setEco(id: string | 'all', on: boolean): Promise<Result>
