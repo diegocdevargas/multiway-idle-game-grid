@@ -29,7 +29,8 @@ check('servidor novo aparece no seletor, já selecionado', (await page.$eval('#s
 check('servidor novo aparece no filtro da lista', (await page.$$eval('#srvfilter option', os => os.map(o => o.textContent))).includes('Jogo Teste'))
 check('manifesto gravado na pasta do usuário', existsSync(join(userData, 'servers', 'jogo-teste.json')))
 const m = JSON.parse(readFileSync(join(userData, 'servers', 'jogo-teste.json'), 'utf8'))
-check('manifesto: https, origem exata, login desligado por padrão', m.origins[0] === 'https://jogo.example.com' && m.startUrl === 'https://jogo.example.com/play' && m.injection.default === 'none')
+check('manifesto: https, origem exata e login automático', m.origins[0] === 'https://jogo.example.com' && m.startUrl === 'https://jogo.example.com/play' && m.login.auto === true)
+check('preencher login aparece ligado para o servidor novo e para o PokeLegacy', (await page.$$eval('#injlist select', ss => ss.map(s => s.value))).length >= 2 && (await page.$$eval('#injlist select', ss => ss.every(s => s.value === 'login'))))
 
 // cria conta nele e respeita o limite de 2
 for (const n of ['A', 'B']) { const r = await page.evaluate(`grid.addAccount('jogo-teste', '${n}')`); check('conta ' + n + ' no servidor novo', r.ok) }

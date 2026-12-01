@@ -18,6 +18,7 @@
     "scale-test": "npm run build && node scripts/scale-test.mjs",
     "startall-test": "npm run build && node scripts/startall-test.mjs",
     "addserver-test": "npm run build && node scripts/addserver-test.mjs",
+    "side-test": "npm run build && node scripts/side-test.mjs",
     "incremental-test": "npm run build && node scripts/incremental-test.mjs",
     "start": "npm run build && electron .",
     "dist": "npm run build && electron-builder",

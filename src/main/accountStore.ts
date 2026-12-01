@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isPermutation } from '../shared/reorder'
-import { err, ok, type Account, type InjectionLevel, type Result } from '../shared/types'
+import { DEFAULT_INJECTION, err, ok, type Account, type InjectionLevel, type Result } from '../shared/types'
 
 /** Abstração do safeStorage (injetável para teste). */
 export interface SecretBox {
@@ -51,8 +51,8 @@ export class AccountStore {
       return { ...a, open: this.open.has(a.id), ...(sleepUntil ? { sleepUntil } : {}) }
     })
   }
-  /** Padrão 'none': preencher login é opt-in por servidor (as regras de alguns jogos proíbem script). */
-  injectionLevel(serverId: string): InjectionLevel { return this.data.injection[serverId] ?? 'none' }
+  /** Padrão 'login' (preencher usuário e senha) para todos os servidores; o usuário pode desligar por servidor. */
+  injectionLevel(serverId: string): InjectionLevel { return this.data.injection[serverId] ?? DEFAULT_INJECTION }
   injectionLevels(): Record<string, InjectionLevel> { return { ...this.data.injection } }
   setInjectionLevel(serverId: string, level: InjectionLevel): void { this.data.injection[serverId] = level; this.save() }
   sleeps(): Record<string, number> { return { ...this.data.sleeps } }

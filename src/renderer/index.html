@@ -9,7 +9,10 @@
 </head>
 <body>
   <aside id="side">
-    <h1>idle-grid</h1>
+    <div id="sidehead">
+      <h1>idle-grid</h1>
+      <button id="sidetoggle" type="button" aria-controls="side" aria-expanded="true" aria-label="Recolher painel" title="Recolher painel">&#171;</button>
+    </div>
     <div id="usage" class="muted"></div>
     <div id="total" class="muted" aria-live="off"></div>
     <button id="startall" type="button" title="Abre todas as contas fechadas (respeita o teto do grid; contas em soneca ficam de fora)">Iniciar todos</button>
@@ -27,7 +30,7 @@
     <p class="muted">A exportação não leva senhas nem sessões. Contas importadas são novas: faça login de novo.</p>
     <fieldset id="inj">
       <legend>Preencher login</legend>
-      <p class="muted">Preencher login roda um script na página só para digitar usuário e senha; nunca clica em Entrar nem toca no captcha. Ler respostas de rede não injeta nada: o app observa o que a página já recebe e grava só nomes e tipos de campo (nunca valores) em fixtures/. Tudo começa desligado.</p>
+      <p class="muted">Preencher login roda um script na página só para digitar usuário e senha; nunca clica em Entrar nem toca no captcha. Ler respostas de rede não injeta nada: o app observa o que a página já recebe e grava só nomes e tipos de campo (nunca valores) em fixtures/. O preenchimento de login vem ligado em todos os servidores; ler respostas de rede começa desligado.</p>
       <div id="injlist"></div>
     </fieldset>
     <label class="cap" title="0 = ilimitado. Cada conta aberta custa de 150 a 500 MB de RAM">Teto do grid (0 = ilimitado)
@@ -56,7 +59,7 @@
       <label>Nome <input id="sname" maxlength="60" required autocomplete="off"></label>
       <label>Endereço do jogo (https) <input id="surl" required maxlength="300" autocomplete="off" placeholder="https://exemplo.com/jogar"></label>
       <label>Máximo de contas por jogador <input id="smax" type="number" min="1" max="8" value="1" required></label>
-      <p class="muted">O app não verifica as regras do servidor: confira o limite de contas e se várias contas são permitidas. O preenchimento de login começa desligado.</p>
+      <p class="muted">O app não verifica as regras do servidor: confira o limite de contas e se várias contas são permitidas. O preenchimento de login vem ligado (dá para desligar no painel).</p>
       <p id="serr" class="error" role="alert"></p>
       <div class="row">
         <button type="button" id="scancel">Cancelar</button>

@@ -512,10 +512,10 @@ async function renderInjection(servers: { id: string; name: string; login?: unkn
     const opts: [string, string][] = [['none', 'Desligado'], ['login', 'Preencher login']]
     if (['readonly', 'assist'].includes(s.injection.max)) opts.push(['readonly', 'Login + ler respostas de rede'])
     const sel = el('select', { id: 'inj-' + s.id }, ...opts.map(([v, t]) => el('option', { value: v }, t))) as HTMLSelectElement
-    sel.value = levels[s.id] ?? 'none'
+    sel.value = levels[s.id] ?? 'login'
     sel.onchange = async () => {
       const r = await grid.setInjectionLevel(s.id, sel.value)
-      if (!r.ok) { alertInline(r.error); sel.value = levels[s.id] ?? 'none' } else levels[s.id] = sel.value
+      if (!r.ok) { alertInline(r.error); sel.value = levels[s.id] ?? 'login' } else levels[s.id] = sel.value
     }
     box.append(el('label', {}, s.name + ' ', sel))
   }
@@ -609,6 +609,21 @@ async function init(): Promise<void> {
     await refresh()
   }
   grid.onFullscreen(on => document.body.classList.toggle('fs', on))
+  // Painel lateral recolhível: o grid ocupa o espaço (o ResizeObserver reenvia o layout das views). Lembra a escolha.
+  const setSide = (collapsed: boolean): void => {
+    document.body.classList.toggle('collapsed', collapsed)
+    const b = $('sidetoggle')
+    b.textContent = collapsed ? '\u00bb' : '\u00ab'
+    b.setAttribute('aria-expanded', String(!collapsed))
+    b.setAttribute('aria-label', collapsed ? 'Abrir painel' : 'Recolher painel')
+    b.title = collapsed ? 'Abrir painel' : 'Recolher painel'
+    try { localStorage.setItem('sideCollapsed', collapsed ? '1' : '0') } catch { /* sem armazenamento: só não lembra */ }
+    sendLayout()
+  }
+  let wasCollapsed = false
+  try { wasCollapsed = localStorage.getItem('sideCollapsed') === '1' } catch { /* ignora */ }
+  setSide(wasCollapsed)
+  $('sidetoggle').onclick = () => setSide(!document.body.classList.contains('collapsed'))
   grid.onZoomToggle(focused => void (zoomId ? shrink() : setZoom(focused)))
   $('dashbtn').onclick = () => setDash(!dashOpen)
   $('shrinkall').onclick = () => void shrink()
